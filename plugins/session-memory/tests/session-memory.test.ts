@@ -493,6 +493,36 @@ test('/memory-forget hides an item from L0 and the tools', async ($, on) => {
   expect(await forget('')).toContain('Usage')
 })
 
+test('/memory-forget takes several ids and reports each one', async ($, on) => {
+  const h = harness(on, { files: { [own()]: transcript(3) } })
+  h.answers.push(opsFor('deploys need a human go'))
+  await start($)
+  await turn($)
+  await h.clock.advance(10 * MIN)
+  const out = String(((await $.command.run({ command: 'memory-forget', args: 'i-1 i-9, i-1' } as never)) as { text?: string }).text)
+  expect(out).toBe('Forgot i-1: deploys need a human go\nNo live item i-9 in group be.\nA later user ref brings it back.')
+  expect(h.events().filter(e => e.ev === 'forget').map(({ ts, by, ...rest }) => rest)).toEqual([{ ev: 'forget', group: 'be', item: 'i-1', via: 'command' }])
+})
+
+test('memory_forget tool hides items and logs the reason', async ($, on) => {
+  const h = harness(on, { files: { [own()]: transcript(3) } })
+  h.answers.push(opsFor('deploys need a human go'))
+  await start($)
+  await turn($)
+  await h.clock.advance(10 * MIN)
+  expect(h.tools.has('memory_forget')).toBe(true)
+  const call = async (arg: Record<string, string>) =>
+    String(((await $.tool.run({ tool: 'mcp__session-memory__memory_forget', ...arg } as never)) as { result: unknown }).result)
+  expect(await call({ items: 'i-1' })).toContain('needs a short reason')
+  expect(await call({ items: ' , ', reason: 'x' })).toContain('needs item ids')
+  expect(h.items()[0]).toMatchObject({ id: 'i-1' })
+  expect(h.items()[0].dead).toBeFalsy()
+  expect(await call({ items: 'i-1', reason: 'deploy rule changed' })).toBe('Forgot i-1: deploys need a human go\nA later user ref brings it back.')
+  expect(h.items()[0]).toMatchObject({ id: 'i-1', dead: true })
+  expect(h.tools.get('memory_open')).toContain('No items yet.')
+  expect(h.events().filter(e => e.ev === 'forget').map(({ ts, by, ...rest }) => rest)).toEqual([{ ev: 'forget', group: 'be', item: 'i-1', via: 'tool', reason: 'deploy rule changed' }])
+})
+
 test('/memory-forget waits for the group while autogroup is still asking the model', async ($, on) => {
   const h = harness(on, { git: { [NEW_REPO]: `${NEW_REPO}/.git` } })
   let release = () => {}

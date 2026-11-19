@@ -2,7 +2,7 @@
 
 Mines every interactive Claude Code session for things worth remembering in later sessions (decisions, rules, proven root causes, gotchas, project state) and files them in a topic tree per repo group. Each item keeps the session quotes it came from, so a later session can judge how much to trust it.
 
-Status: mining and recall both run. New sessions get the group's top items in the `memory_open` description and can drill down with the three tools below.
+Status: mining and recall both run. New sessions get the group's top items in the `memory_open` description and can drill down with the tools below.
 
 ## Install
 
@@ -80,17 +80,18 @@ Writes go to a temp file and `mv` over the old one, under a `mkdir` lock per gro
 
 ## Recall
 
-An interactive session in a group gets three tools:
+An interactive session in a group gets four tools:
 
 | Tool | Input | Returns |
 |---|---|---|
 | `memory_open` | node id | its subtopics and items; an unknown id lists the valid ones |
 | `memory_search` | key words | the best 20 item lines of the group, matched on item text and topic titles |
 | `memory_refs` | item id | the item and each session quote behind it |
+| `memory_forget` | item ids (split by spaces), reason | each item's text, or `No live item` for an unknown or already hidden id |
 
 The `memory_open` description carries the group's top items (first the ones under this repo's node or referenced from a session in this repo) and its topics, cut to fit the 4096-char tool description limit, so the model sees them without a call. It is registered again after the session's own run changes the group. Items the session has seen this way count as echo when it repeats them, not as new votes.
 
-`/memory-forget <item-id>` hides a wrong item: it is gone from the three tools and the description at once. It is kept on disk, and a later ref from the user (not the agent) brings it back.
+`/memory-forget <item-id>...` (or the agent, through `memory_forget`) hides wrong or stale items: they are gone from the tools and the description at once. They are kept on disk, and a later ref from the user (not the agent) brings them back. The tool needs a reason; each hidden item gets a `forget` line in `events.jsonl` with the session, `via` and the reason, so agent forgets can be audited.
 
 ### Recall nudge
 
@@ -118,7 +119,7 @@ Every run appends one JSON line per event to `~/.local/state/session-memory/even
 | `split` | a topic over 30 children is split | `node`, `children` or `error` |
 | `tools` | the memory tools are registered | `l0Chars`, `l0Items` |
 | `recall` | a memory tool is called | `tool`, `arg`, `items`, `chars` |
-| `forget` | `/memory-forget` hid an item | `group`, `item` |
+| `forget` | `/memory-forget` or `memory_forget` hid an item | `group`, `item`, `via` (`command`, `tool`), `reason` (tool only) |
 | `nudge` | the judge was asked about a candidate | `src` (`user`, `assistant`), `topic`, `items`, `shared`, `p`, `sent`, `ms`, or `status` / `error` |
 | `skip` | a trigger did nothing | `why` (`debounce`, `group skip`, `no transcript`, `claimed` by another session's sweep, `cap` for an autogroup call) |
 | `model-error` | a model call failed; `kind` is `reconcile`, `split` or `parse` (no ops JSON, `error` holds the reply head) | `kind`, `error` |

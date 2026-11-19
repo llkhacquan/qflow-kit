@@ -333,6 +333,16 @@ async function registerTools($: $, live: Live) {
   await $.tool.register({ name: 'memory_open', description: l0.text, inputSchema: str('node', 'node id, e.g. the group name'), isDeferred: false })
   await $.tool.register({ name: 'memory_search', description: `Keyword search over every session-memory item of group ${live.group}; returns the best ${SEARCH_MAX} item lines.`, inputSchema: str('query', 'key words'), isDeferred: false })
   await $.tool.register({ name: 'memory_refs', description: 'Show the session quotes behind one session-memory item id.', inputSchema: str('item', 'item id like i-12'), isDeferred: false })
+  await $.tool.register({
+    name: 'memory_forget',
+    description: 'Hide stale or wrong session-memory items from recall. Soft: the item stays on disk and a later user ref brings it back. Each forget is logged with this session and the reason.',
+    inputSchema: {
+      type: 'object',
+      properties: { items: { type: 'string', description: 'item ids like i-12, several split by spaces' }, reason: { type: 'string', description: 'why the items are stale or wrong, one short line' } },
+      required: ['items', 'reason'],
+    },
+    isDeferred: false,
+  })
   await emit($, 'tools', { group: live.group, repo: live.repo, l0Chars: l0.text.length, l0Items: l0.loaded.length })
 }
 
@@ -389,25 +399,43 @@ function judgeLater($: $, live: Live, text: string, src: 'user' | 'assistant') {
   void judge($, live, text, src).then(n => void (n && live.pending.push(n))).catch(() => undefined)
 }
 
-async function forgetItem($: $, live: Live, id: string): Promise<string> {
+function parseItemIds(args: string): string[] {
+  return [...new Set(args.split(/[\s,]+/).filter(Boolean))]
+}
+
+async function forgetItems($: $, live: Live, ids: string[], via: 'command' | 'tool', reason = ''): Promise<string> {
   if (!live.grouped) return 'session-memory: still finding this session\'s memory group, try again in a minute.'
   if (live.group === SKIP) return 'session-memory: this session has no memory group.'
-  if (!id) return 'Usage: /memory-forget <item-id>, e.g. /memory-forget i-12'
+  if (!ids.length) return 'Usage: /memory-forget <item-id>..., e.g. /memory-forget i-12 i-13'
   const dir = `${(await dirs($)).state}/${live.group}`
   const io = storeIO($)
   await mkdirp($, dir)
   const r = await withLock(lockFs($), `${dir}/.lock`, async () => {
-    const state = await loadGroup(io, dir)
-    const it = state.items.get(id)
-    if (!it || it.dead) return null
-    await saveGroup(io, dir, forget(state, id), [])
-    return it.text
+    let state = await loadGroup(io, dir)
+    const texts = new Map<string, string>()
+    for (const id of ids) {
+      const it = state.items.get(id)
+      if (!it || it.dead) continue
+      state = forget(state, id)
+      texts.set(id, it.text)
+    }
+    if (texts.size) await saveGroup(io, dir, state, [])
+    return texts
   })
   if (r === BUSY) return 'session-memory: the group is busy, try again in a minute.'
-  if (r === null) return `No live item ${id} in group ${live.group}.`
-  await emit($, 'forget', { group: live.group, item: id })
-  await registerTools($, live)
-  return `Forgot ${id}: ${r}\nA later user ref brings it back.`
+  for (const id of r.keys()) await emit($, 'forget', { group: live.group, item: id, via, ...(reason ? { reason } : {}) })
+  if (r.size) await registerTools($, live)
+  const lines = ids.map(id => (r.has(id) ? `Forgot ${id}: ${r.get(id)}` : `No live item ${id} in group ${live.group}.`))
+  if (r.size) lines.push('A later user ref brings it back.')
+  return lines.join('\n')
+}
+
+async function forgetTool($: $, live: Live, e: Record<string, unknown>) {
+  const reason = String(e.reason ?? '').trim().slice(0, 300)
+  if (!reason) return { result: 'memory_forget needs a short reason, it goes to the audit log.' }
+  const ids = parseItemIds(String(e.items ?? ''))
+  if (!ids.length) return { result: 'memory_forget needs item ids like i-12, several split by spaces.' }
+  return { result: await forgetItems($, live, ids, 'tool', reason) }
 }
 
 async function backfill($: $, live: Live) {
@@ -562,7 +590,7 @@ export const register: Register = (on, options) => {
     live.active = e.isInteractive && !isTmp(e.cwd)
     live.cwd = e.cwd
     if (live.active) {
-      await $.command.register({ name: 'memory-forget', description: 'Hide one session-memory item from recall', argumentHint: '<item-id>' })
+      await $.command.register({ name: 'memory-forget', description: 'Hide session-memory items from recall', argumentHint: '<item-id>...' })
       await $.command.register({ name: 'memory-backfill', description: 'Mine old transcripts of every memory group in the background' })
       void queue(live, () => startSweep($, live)).catch(err => ((live.grouped = true), fail($, 'sweep', err, { cwd: live.cwd })))
     }
@@ -570,7 +598,8 @@ export const register: Register = (on, options) => {
   })
 
   on('command.run', { command: 'memory-backfill' }, $ => startBackfill($, live).then(text => ({ text })))
-  on('command.run', { command: 'memory-forget' }, async ($, e) => ({ text: await forgetItem($, live, e.args.trim()) }))
+  on('command.run', { command: 'memory-forget' }, async ($, e) => ({ text: await forgetItems($, live, parseItemIds(e.args), 'command') }))
+  on('tool.run', { tool: `${TOOL}memory_forget` }, ($, e) => forgetTool($, live, e as unknown as Record<string, unknown>))
 
   for (const name of ['memory_open', 'memory_search', 'memory_refs']) {
     const key = { memory_open: 'node', memory_search: 'query', memory_refs: 'item' }[name] as string
