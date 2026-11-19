@@ -9,8 +9,8 @@ const user = (text: string): TranscriptRecord => ({ type: 'user', entrypoint: 'c
 const reply = (text: string): TranscriptRecord => ({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'text', text }] } })
 const turns = (n: number) => Array.from({ length: n }, (_, i) => [user(`question ${i}`), reply(`answer ${i}`)]).flat()
 
-const newOp = (text: string) =>
-  JSON.stringify({ ops: [{ op: 'new', node: 'payments', text, type: 'rule', ref: { lines: ['L1'], by: 'user', stance: 'for', quote: 'question' } }] })
+const newOp = (text: string, type = 'rule') =>
+  JSON.stringify({ ops: [{ op: 'new', node: 'payments', text, type, ref: { lines: ['L1'], by: 'user', stance: 'for', quote: 'question' } }] })
 
 function harness(records: TranscriptRecord[], opts: { answers?: Completion[]; calls?: number; busy?: boolean; sizes?: Record<string, number> } = {}) {
   const files = new Map<string, string>()
@@ -58,6 +58,17 @@ describe('processSession', () => {
     expect(h.events).toEqual([
       { ev: 'slice', sid: 's1', from: 0, to: 6, turns: 3, cands: 0, in: 100, out: 20, ms: 1200, ops: { new: 1 }, items: [h.items()[0]!.id], skipped: [], errors: [] },
     ])
+  })
+
+  test('a conflict hides the item it supersedes and logs a forget', async () => {
+    const conflictOp = JSON.stringify({ ops: [{ op: 'conflict', with: 'i-1', node: 'payments', text: 'classifier chain is now mbllm first', type: 'state', ref: { lines: ['L1'], by: 'user', stance: 'for', quote: 'question' } }] })
+    const recs = [user('classifier chain question'), reply('a'), ...turns(2)]
+    const h = harness(recs, { answers: [answer(newOp('classifier chain is now mistral first', 'state')), answer(conflictOp)] })
+    await processSession(h.deps, job())
+    recs.push(user('classifier chain changed'), reply('b'))
+    await processSession(h.deps, job({ sid: 's1' }))
+    expect(h.items().find(i => i.id === 'i-1')!.dead).toBe(true)
+    expect(h.events.filter(e => e.ev === 'forget')).toEqual([{ ev: 'forget', group: 'payments', item: 'i-1', via: 'supersede', reason: 'superseded by i-2' }])
   })
 
   test('a second run on the same transcript reads from the cursor and calls nothing', async () => {

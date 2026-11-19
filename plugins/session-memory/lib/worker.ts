@@ -156,6 +156,7 @@ export async function processSession(deps: WorkerDeps, job: Job): Promise<Outcom
         errors,
         ...(box.applied ? {} : { dup: true }),
       })
+      for (const r of box.applied?.retired ?? []) await deps.event('forget', { group: job.group, item: r.item, via: 'supersede', reason: `superseded by ${r.by}` })
     } else if ((saved = await save(slice)) === 'busy') {
       return { ...out, stop: 'busy' }
     }

@@ -19,7 +19,8 @@ export type Processed = { sid: string; from: number; to: number }
 
 export type ApplyContext = { sid: string; date: string; repo?: string }
 export type Skipped = { op: Op; reason: string }
-export type ApplyResult = { state: GroupState; newRefs: Ref[]; changedItems: Item[]; skipped: Skipped[] }
+export type Retired = { item: string; by: string }
+export type ApplyResult = { state: GroupState; newRefs: Ref[]; changedItems: Item[]; skipped: Skipped[]; retired: Retired[] }
 
 const ITEM_ID = /^i-(\d+)$/
 
@@ -131,6 +132,7 @@ export function applyOps(state: GroupState, ops: Op[], ctx: ApplyContext): Apply
   const touched = new Set<string>()
   const newRefs: Ref[] = []
   const skipped: Skipped[] = []
+  const retired: Retired[] = []
   let counter = nextItemNumber(items)
 
   const edit = (id: string): Item => {
@@ -235,6 +237,12 @@ export function applyOps(state: GroupState, ops: Op[], ctx: ApplyContext): Apply
         }
         attach(edit(item.id), support(op.ref))
         link(item.id, op.with)
+        const old = edit(op.with)
+        // only state items: a hand-read sample hid state items right 8/9, other types 5/11 (often a follow-up, not a reversal)
+        if (old.type === 'state' && !old.dead) {
+          old.dead = true
+          retired.push({ item: op.with, by: item.id })
+        }
         break
       }
       case 'echo': {
@@ -272,6 +280,7 @@ export function applyOps(state: GroupState, ops: Op[], ctx: ApplyContext): Apply
       .map((id) => items.get(id) as Item)
       .filter((it) => JSON.stringify(it) !== JSON.stringify(state.items.get(it.id))),
     skipped,
+    retired,
   }
 }
 

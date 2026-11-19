@@ -160,6 +160,34 @@ describe('conflict', () => {
     expect(r.changedItems.map((i) => i.id).sort()).toEqual(['i-1', 'i-2'])
   })
 
+  test('retires the older state item it supersedes', async () => {
+    const a = applyOps(await empty(), [{ ...newItem('the chain is now mistral first'), type: 'state' } as Op], ctx())
+    const r = applyOps(a.state, [{ op: 'conflict', with: 'i-1', node: 'payments', text: 'the chain is now mbllm first', type: 'state', ref: ref() }], ctx('s2'))
+    expect(r.state.items.get('i-1')!.dead).toBe(true)
+    expect(r.state.items.get('i-2')!.dead).toBe(false)
+    expect(r.retired).toEqual([{ item: 'i-1', by: 'i-2' }])
+  })
+
+  test('an older item of another type keeps only the conflict link', async () => {
+    const a = applyOps(await empty(), [newItem('the engine reports a wrong done reason')], ctx())
+    const r = applyOps(a.state, [{ op: 'conflict', with: 'i-1', node: 'payments', text: 'tickets are filed for the engine bug', type: 'state', ref: ref() }], ctx('s2'))
+    expect(r.state.items.get('i-1')!.dead).toBe(false)
+    expect(r.retired).toEqual([])
+  })
+
+  test('an item already hidden is not retired again', async () => {
+    const a = applyOps(await empty(), [{ ...newItem('old'), type: 'state' } as Op], ctx())
+    const r = applyOps(forget(a.state, 'i-1'), [{ op: 'conflict', with: 'i-1', node: 'payments', text: 'new', type: 'rule', ref: ref() }], ctx('s2'))
+    expect(r.retired).toEqual([])
+  })
+
+  test('a later user ref brings a retired item back', async () => {
+    const a = applyOps(await empty(), [{ ...newItem('old'), type: 'state' } as Op], ctx())
+    const b = applyOps(a.state, [{ op: 'conflict', with: 'i-1', node: 'payments', text: 'new', type: 'rule', ref: ref() }], ctx('s2'))
+    const r = applyOps(b.state, [{ op: 'ref', item: 'i-1', ref: ref({ lines: ['L9'] }) }], ctx('s3'))
+    expect(r.state.items.get('i-1')!.dead).toBe(false)
+  })
+
   test('conflict with unknown item is skipped and creates nothing', async () => {
     const r = applyOps(await empty(), [{ op: 'conflict', with: 'i-9', node: 'payments', text: 't', type: 'rule', ref: ref() }], ctx())
     expect(r.skipped).toHaveLength(1)

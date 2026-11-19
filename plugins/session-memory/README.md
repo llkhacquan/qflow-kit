@@ -93,6 +93,8 @@ The `memory_open` description carries the group's top items (first the ones unde
 
 `/memory-forget <item-id>...` (or the agent, through `memory_forget`) hides wrong or stale items: they are gone from the tools and the description at once. They are kept on disk, and a later ref from the user (not the agent) brings them back. The tool needs a reason; each hidden item gets a `forget` line in `events.jsonl` with the session, `via` and the reason, so agent forgets can be audited.
 
+The miner hides items too: when it files a `conflict` (new information that says the opposite of an older item, because the world or a decision changed) and the older item is a `state` item, the older item is hidden the same soft way and logged as a `forget` with `via` `supersede` and the reason `superseded by <new id>`. Both items keep the `[conflict ...]` link. An older item of any other type is not hidden: in a hand-read sample, conflicts on other types were often a follow-up detail, not a reversal.
+
 ### Recall nudge
 
 Agents rarely call the memory tools on their own, so with `judgeKey` set the mod points them at a topic when the conversation touches it:
@@ -119,7 +121,7 @@ Every run appends one JSON line per event to `~/.local/state/session-memory/even
 | `split` | a topic over 30 children is split | `node`, `children` or `error` |
 | `tools` | the memory tools are registered | `l0Chars`, `l0Items` |
 | `recall` | a memory tool is called | `tool`, `arg`, `items`, `chars` |
-| `forget` | `/memory-forget` or `memory_forget` hid an item | `group`, `item`, `via` (`command`, `tool`), `reason` (tool only) |
+| `forget` | `/memory-forget`, `memory_forget` or a mined conflict hid an item | `group`, `item`, `via` (`command`, `tool`, `supersede`), `reason` (tool and supersede only) |
 | `nudge` | the judge was asked about a candidate | `src` (`user`, `assistant`), `topic`, `items`, `shared`, `p`, `sent`, `ms`, or `status` / `error` |
 | `skip` | a trigger did nothing | `why` (`debounce`, `group skip`, `no transcript`, `claimed` by another session's sweep, `cap` for an autogroup call) |
 | `model-error` | a model call failed; `kind` is `reconcile`, `split` or `parse` (no ops JSON, `error` holds the reply head) | `kind`, `error` |
