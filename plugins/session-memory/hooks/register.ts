@@ -30,6 +30,7 @@ const JUDGE_COOLDOWN_MS = 60_000
 const TOOL = 'mcp__session-memory__'
 const OPEN_INTRO = 'Open a session-memory topic node: lists its subtopics and items. A group or repo node id is valid.'
 const EVENTS_MAX_BYTES = 1024 * 1024
+const JUDGE_KEY_VAR = 'SESSION_MEMORY_JUDGE_KEY'
 const APPEND_ROTATE = 'f=$2; mkdir -p "${f%/*}"; if [ -f "$f" ] && [ "$(wc -c < "$f")" -gt "$3" ]; then mv -f "$f.2" "$f.3" 2>/dev/null; mv -f "$f.1" "$f.2" 2>/dev/null; mv -f "$f" "$f.1"; fi; printf "%s\\n" "$1" >> "$f"'
 
 function num(v: unknown, fallback: number): number {
@@ -539,6 +540,7 @@ async function startSweep($: $, live: Live) {
   live.pending = []
   live.judgeCalls = 0
   live.judgeIdleUntil = 0
+  if (!live.opts.judgeKey) live.opts.judgeKey = await judgeKeyFromEnv($).catch(() => '')
   const { judgeKey, ...shown } = live.opts
   await emit($, 'start', { cwd: live.cwd, group: live.group, ...shown, judgeKey: judgeKey !== '' })
   if (live.group === SKIP) return
@@ -555,6 +557,22 @@ async function markPending($: $, sid: string, cwd: string) {
   const pending = ((await $.store.get('pending')) as Pending | undefined) ?? {}
   pending[sid] = cwd
   await $.store.set('pending', pending)
+}
+
+function dotenvValue(text: string, name: string): string {
+  for (const line of text.split('\n')) {
+    const m = /^\s*(?:export\s+)?([A-Za-z_]\w*)\s*=\s*(.*?)\s*$/.exec(line)
+    if (m?.[1] === name) return (m[2] ?? '').replace(/^(['"])(.*)\1$/, '$2')
+  }
+  return ''
+}
+
+async function judgeKeyFromEnv($: $): Promise<string> {
+  // engine rule: $.env.get takes a literal name, not JUDGE_KEY_VAR
+  const fromEnv = await $.env.get('SESSION_MEMORY_JUDGE_KEY')
+  if (fromEnv) return fromEnv
+  const file = `${(await dirs($)).config}/.env`
+  return (await $.fs.exists(file)) ? dotenvValue(String(await $.fs.read(file)), JUDGE_KEY_VAR) : ''
 }
 
 function judgeOpts(options: Record<string, unknown>) {

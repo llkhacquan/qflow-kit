@@ -17,9 +17,9 @@ const transcript = (turns: number, tag = 'q') =>
 const opsFor = (text: string) =>
   JSON.stringify({ ops: [{ op: 'new', node: 'be', text, type: 'rule', ref: { lines: ['L1'], by: 'user', stance: 'for', quote: 'about deploys' } }] })
 
-function harness(on: On, opts: { files?: Record<string, string>; mtimes?: Record<string, number>; now?: number; git?: Record<string, string>; modelDown?: boolean; dirs?: string[] } = {}) {
+function harness(on: On, opts: { files?: Record<string, string>; mtimes?: Record<string, number>; now?: number; git?: Record<string, string>; modelDown?: boolean; dirs?: string[]; env?: Record<string, string> } = {}) {
   const clock = mock.clock(on, { now: opts.now ?? 100 * 24 * 60 * MIN })
-  mock.env(on, { HOME })
+  mock.env(on, { HOME, ...opts.env })
   const files = new Map<string, string>(Object.entries({ [`${HOME}/.config/session-memory/groups.txt`]: `be ${CWD}\n`, ...opts.files }))
   const dirs = new Set<string>(opts.dirs)
   const mtimes = opts.mtimes ?? {}
@@ -599,14 +599,16 @@ const HSM_ITEM = { id: 'i-1', node: 'be', text: 'GKE pods cannot reach the yubih
 type JudgeReply = { status: number; body: unknown }
 const answers = (pYes: number) => ({ answers: { v: { choice: pYes >= 0.5 ? 'YES' : 'NO', probabilities: { YES: pYes, NO: 1 - pYes } } } })
 
-function nudgeFixture(on: On, reply: number | JudgeReply[]) {
-  const h = harness(on, { files: { [`${STATE}/be/items.jsonl`]: `${JSON.stringify(HSM_ITEM)}\n`, [`${STATE}/be/nodes.json`]: JSON.stringify([{ id: 'be', parent: null, title: 'be' }]) } })
+function nudgeFixture(on: On, reply: number | JudgeReply[], more: { files?: Record<string, string>; env?: Record<string, string> } = {}) {
+  const h = harness(on, { env: more.env, files: { [`${STATE}/be/items.jsonl`]: `${JSON.stringify(HSM_ITEM)}\n`, [`${STATE}/be/nodes.json`]: JSON.stringify([{ id: 'be', parent: null, title: 'be' }]), ...more.files } })
   const bodies: string[] = []
   const urls: string[] = []
+  const auths: string[] = []
   const replies = typeof reply === 'number' ? [] : [...reply]
   on('http.fetch', ($, e) => {
     bodies.push(String(e.init?.body ?? ''))
     urls.push(String(e.url))
+    auths.push(String((e.init?.headers as Record<string, string> | undefined)?.Authorization ?? ''))
     const r = typeof reply === 'number' ? { status: 200, body: answers(reply) } : (replies.shift() ?? { status: 500, body: {} })
     return { value: { status: r.status, ok: r.status < 300, headers: {}, text: JSON.stringify(r.body) } }
   })
@@ -615,7 +617,7 @@ function nudgeFixture(on: On, reply: number | JudgeReply[]) {
   on('turn.step', async function* ($, e) {
     return { turnId: e.turnId, index: e.index, answer: STEP_ANSWER.text, toolUses: [], stopReason: 'end_turn', usage: null }
   })
-  return { h, bodies, urls }
+  return { h, bodies, urls, auths }
 }
 
 const STEP_ANSWER = { text: '' }
@@ -681,6 +683,40 @@ test('clef asks the configured gateway with the workers model and its own thresh
   expect(urls).toEqual(['https://gw.example/v1/run'])
   expect(JSON.parse(bodies[0]!).model).toBe('@cf/cloudflare/clef')
   expect((await bash($)).context?.[0]).toContain('topic be: i-1')
+})
+
+const ENV_FILE = `${HOME}/.config/session-memory/.env`
+
+async function judgedAuth($: Engine, h: ReturnType<typeof harness>, auths: string[]) {
+  await start($)
+  await h.clock.settle()
+  await submit($, 'why can the GKE pod not reach the yubihsm connector?')
+  await h.clock.settle()
+  return auths
+}
+
+test('with no judgeKey option the key comes from SESSION_MEMORY_JUDGE_KEY in the config .env', async ($, on) => {
+  const { h, auths } = nudgeFixture(on, 0.93, { files: { [ENV_FILE]: 'OTHER=x\nexport SESSION_MEMORY_JUDGE_KEY="k-file"\n' } })
+  expect(await judgedAuth($, h, auths)).toEqual(['Bearer k-file'])
+  expect(h.events().find(e => e.ev === 'start')).toMatchObject({ judgeKey: true })
+})
+
+test('SESSION_MEMORY_JUDGE_KEY in the process env beats the .env file', async ($, on) => {
+  const { h, auths } = nudgeFixture(on, 0.93, { env: { SESSION_MEMORY_JUDGE_KEY: 'k-env' }, files: { [ENV_FILE]: 'SESSION_MEMORY_JUDGE_KEY=k-file\n' } })
+  expect(await judgedAuth($, h, auths)).toEqual(['Bearer k-env'])
+})
+
+test('an unreadable config .env leaves nudges off but the memory tools on', async ($, on) => {
+  const h = harness(on, { dirs: [ENV_FILE] })
+  await start($)
+  await h.clock.settle()
+  expect(h.tools.has('memory_search')).toBe(true)
+  expect(h.events().find(e => e.ev === 'start')).toMatchObject({ judgeKey: false })
+})
+
+test('the judgeKey option beats the env', { options: { judgeKey: 'k-option' } }, async ($, on) => {
+  const { h, auths } = nudgeFixture(on, 0.93, { env: { SESSION_MEMORY_JUDGE_KEY: 'k-env' } })
+  expect(await judgedAuth($, h, auths)).toEqual(['Bearer k-option'])
 })
 
 test('clef without a judgeUrl stays off', { options: { judge: 'clef', judgeKey: 'k' } }, async ($, on) => {

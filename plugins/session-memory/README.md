@@ -61,7 +61,7 @@ Each slice of a transcript goes to the model once. The record of what was mined 
 | `autoGroups` | `true` | file unlisted git repos into a group with one model call |
 | `judge` | `jev` | recall nudge judge: `jev` (OpenRouter) or `clef` (Cloudflare Workers AI through a gateway) |
 | `judgeUrl` | per judge | `jev`: OpenRouter `/v1/systemone`. `clef`: your gateway's `/v1/run` URL; empty keeps nudges off |
-| `judgeKey` | empty | bearer key for `judgeUrl` (kept in secure storage); empty turns nudges off |
+| `judgeKey` | empty | bearer key for `judgeUrl` (kept in secure storage). Empty: `SESSION_MEMORY_JUDGE_KEY` from the environment, else from `~/.config/session-memory/.env` (a `SESSION_MEMORY_JUDGE_KEY=...` line); none of them set turns nudges off |
 | `judgeModel` | per judge | `jev-1.13` for `jev`, `clef` for `clef` |
 | `nudgeMin` | per judge | YES probability at or above which a nudge is sent: `0.8` for `jev`, `0.7` for `clef` |
 
@@ -97,7 +97,19 @@ The miner hides items too: when it files a `conflict` (new information that says
 
 ### Recall nudge
 
-Agents rarely call the memory tools on their own, so with `judgeKey` set the mod points them at a topic when the conversation touches it:
+Agents rarely call the memory tools on their own, so with a judge key set the mod points them at a topic when the conversation touches it.
+
+The key comes from the first of these that is set, read once at session start:
+
+1. the `judgeKey` option (`/plugin`, kept in secure storage);
+2. `SESSION_MEMORY_JUDGE_KEY` in the environment Claude Code starts with;
+3. `~/.config/session-memory/.env` (`$XDG_CONFIG_HOME/session-memory/.env`), one `KEY=value` line per setting, `export` and quotes allowed. Keep it `chmod 600`. [`.env.example`](.env.example) shows the shape:
+
+   ```
+   SESSION_MEMORY_JUDGE_KEY=your-gateway-or-openrouter-key
+   ```
+
+The `start` event in `events.jsonl` says whether a key was found (`judgeKey: true`), never the key. How a nudge is chosen:
 
 1. Your prompt, and the main agent's text at each step (not tool input or output), is matched against live items: an item is a candidate when it shares at least 2 terms that few items carry. Items this session voted on, and topics it already searched or was nudged about, are skipped.
 2. The best candidate goes to the judge, which answers YES/NO with a probability: does this note fit what the conversation is working on? Both judges take the same question: `jev` (TypeSafe System One) at OpenRouter `/v1/systemone`, and `clef` (Cloudflare Workers AI model `@cf/cloudflare/clef`) through a gateway that takes `{"model": "@cf/cloudflare/clef", "input": {...}}` at `/v1/run` and answers in `result`.
