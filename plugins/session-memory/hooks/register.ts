@@ -7,6 +7,7 @@ import { parseJsonl, redact, type TranscriptRecord } from '../lib/slicer.ts'
 import { buildL0, openNode, refsText, SEARCH_MAX, searchItems } from '../lib/recall.ts'
 import { forget, loadGroup, loadRefs, saveGroup, type StoreIO } from '../lib/store.ts'
 import { processSession, type Outcome, type Trigger, type WorkerDeps } from '../lib/worker.ts'
+import { registerToolRows } from './tool-rows.tsx'
 
 type $ = EngineInterface
 type Options = { model: string; dailyCalls: number; sweepMax: number; autoGroups: boolean; judge: Judge; judgeUrl: string; judgeKey: string; judgeModel: string; nudgeMin: number }
@@ -582,6 +583,7 @@ function judgeOpts(options: Record<string, unknown>) {
 }
 
 export const register: Register = (on, options) => {
+  registerToolRows(on, options)
   const live: Live = {
     opts: {
       model: String(options.model || 'sonnet'),

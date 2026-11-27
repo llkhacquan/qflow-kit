@@ -95,6 +95,8 @@ The `memory_open` description carries the group's top items (first the ones unde
 
 The miner hides items too: when it files a `conflict` (new information that says the opposite of an older item, because the world or a decision changed) and the older item is a `state` item, the older item is hidden the same soft way and logged as a `forget` with `via` `supersede` and the reason `superseded by <new id>`. Both items keep the `[conflict ...]` link. An older item of any other type is not hidden: in a hand-read sample, conflicts on other types were often a follow-up detail, not a reversal.
 
+In the normal transcript view each memory tool call draws as one dim line (`memory search <query>`, `memory open <node>`, cut at 72 characters) and its result block is hidden, since the result is for the agent. ctrl+o or `--verbose`, an errored call, and a surface that does not say whether it is expanded draw the stock row and result in full (`hooks/tool-rows.tsx`).
+
 ### Recall nudge
 
 Agents rarely call the memory tools on their own, so with a judge key set the mod points them at a topic when the conversation touches it.
