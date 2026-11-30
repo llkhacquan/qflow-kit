@@ -148,9 +148,14 @@ backend_cmd_of_pid() {
   fi
 }
 
+need_qlaude() {
+  command -v qlaude >/dev/null || die "qlaude not found on PATH: bring your own launcher that runs claude --model @cf/... (wt skill, Backend)"
+}
+
 backend_cmd_of_flag() {
   case "$1" in
-    claude|qlaude) echo "$1" ;;
+    claude) echo "$1" ;;
+    qlaude) need_qlaude; echo "$1" ;;
     *) die "-b takes claude or qlaude, got: $1" ;;
   esac
 }
@@ -159,7 +164,7 @@ backend_cmd_of_flag() {
 # model does not have
 with_model() {
   case "$1" in
-    @cf/*) printf 'QLAUDE_MODEL=%q qlaude\n' "$1" ;;
+    @cf/*) need_qlaude; printf 'QLAUDE_MODEL=%q qlaude\n' "$1" ;;
     *) printf 'claude --model %q\n' "$1" ;;
   esac
 }
@@ -167,7 +172,7 @@ with_model() {
 other_backend() {
   case "$1" in
     *qlaude) echo claude ;;
-    *) echo qlaude ;;
+    *) need_qlaude; echo qlaude ;;
   esac
 }
 

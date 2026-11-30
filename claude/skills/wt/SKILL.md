@@ -23,11 +23,12 @@ Two modes: **in-place handoff** (default) or **new worktree**.
 
 ## §Backend - claude vs qlaude
 
-Two launchers, same `claude` binary, both through the local model-router proxy:
+Two launchers, same `claude` binary:
 - `claude` - main model on the Anthropic subscription.
-- `qlaude` - `~/.local/bin/qlaude` = `claude --model @cf/zai-org/glm-5.3`; model-router sends
-  `@cf/*` requests to a gateway. Its subagents and side calls can still use
-  claude models (opus, haiku) on the subscription.
+- `qlaude` - optional, not in the kit: bring your own launcher on `PATH` that runs
+  `claude --model @cf/<model>` through a proxy that routes `@cf/*` models to a gateway. Its
+  subagents and side calls can still use claude models (opus, haiku) on the subscription.
+  Without it, `wt` refuses `-b qlaude`, an `@cf/` model and `wt switch` with "qlaude not found".
 
 Which one runs THIS session: the claude process args. `ps -o args= -p <claude pid>` containing
 `--model @cf/...` = qlaude, else claude (`wt restart -n` prints the resolved command).

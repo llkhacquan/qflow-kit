@@ -13,6 +13,10 @@ echo 'log() { :; }' >> "$TMPDIR_TEST/wt-funcs.sh"
 # shellcheck disable=SC1090
 source "$TMPDIR_TEST/wt-funcs.sh"
 set +e
+mkdir -p "$TMPDIR_TEST/bin" && printf '#!/bin/sh\n' > "$TMPDIR_TEST/bin/qlaude" && chmod +x "$TMPDIR_TEST/bin/qlaude"
+WITH_QLAUDE="$TMPDIR_TEST/bin:$PATH"
+NO_QLAUDE="$(dirname "$(command -v bash)"):/usr/bin:/bin"
+PATH="$WITH_QLAUDE"
 
 fail=0
 check() {
@@ -58,5 +62,14 @@ check "-m quotes the 1m suffix" 'claude --model claude-opus-5-5\[1m\]' "$(with_m
 check "switch from claude" "qlaude" "$(other_backend claude)"
 check "switch from qlaude" "claude" "$(other_backend qlaude)"
 check "switch from pinned qlaude" "claude" "$(other_backend "QLAUDE_MODEL=@cf/zai-org/glm-5.3 qlaude")"
+
+PATH="$NO_QLAUDE"
+for c in "backend_cmd_of_flag qlaude" "with_model @cf/zai-org/glm-5.3" "other_backend claude"; do
+  out=$( ($c) 2>&1); rc=$?
+  check "no qlaude on PATH: $c refused" "1 qlaude not found" "$rc $(grep -o 'qlaude not found' <<<"$out")"
+done
+check "no qlaude on PATH: claude still works" "claude" "$(backend_cmd_of_flag claude)"
+check "no qlaude on PATH: switch back to claude" "claude" "$(other_backend qlaude)"
+PATH="$WITH_QLAUDE"
 
 exit $fail
