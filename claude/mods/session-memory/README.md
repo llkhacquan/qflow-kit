@@ -7,7 +7,8 @@ Status: mining and recall both run. New sessions get the group's top items in th
 ## Install
 
 ```
-/plugin install session-memory --marketplace llkhacquan/claude-mods
+/plugin marketplace add llkhacquan/qflow-kit
+/plugin install session-memory@claude-mods
 ```
 
 ## Groups

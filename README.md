@@ -14,16 +14,17 @@ Claude Code mods, hooks, skills and the tools behind a leader/follower workflow 
 ## Install as plugins
 
 ```
-/plugin install <plugin> --marketplace llkhacquan/qflow-kit
+/plugin marketplace add llkhacquan/qflow-kit
+/plugin install <plugin>@claude-mods
 ```
 
-Answer `y` to add the marketplace, then pick a scope.
+The marketplace keeps its old name, `claude-mods`.
 
 ## Teammate install
 
 For `wt`, lead/follow and `gh-watch` only: no cargo, no sidebar, no Herdr mods.
 
-Needs `go` (see `go.mod`), `jq`, `flock`, `rsync`, `git`, `claude`, and `~/.local/bin` on `PATH`. A terminal for `wt`: `tmux` 3.2+ or Herdr; or use the Claude desktop app (the qdesk mod). On macOS, `brew install flock` if it is missing.
+Needs `go` (see `go.mod`), `node`, `jq`, `flock`, `rsync`, `git`, `claude`, and `~/.local/bin` on `PATH`. A terminal for `wt`: `tmux` 3.2+ or Herdr; or use the Claude desktop app (the qdesk mod). On macOS, `brew install flock` if it is missing.
 
 ```bash
 git clone https://github.com/llkhacquan/qflow-kit.git && cd qflow-kit

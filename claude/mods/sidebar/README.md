@@ -25,7 +25,8 @@ A side pane that shows every live Claude Code session on this machine as a card.
 ## Install
 
 ```
-/plugin install sidebar --marketplace llkhacquan/claude-mods
+/plugin marketplace add llkhacquan/qflow-kit
+/plugin install sidebar@claude-mods
 ```
 
 Answer `y` to add the marketplace, then pick the user scope so every session loads it. A session without the mod has no card.

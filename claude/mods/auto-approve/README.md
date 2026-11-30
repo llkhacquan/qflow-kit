@@ -1,7 +1,8 @@
 # auto-approve
 
 ```
-/plugin install auto-approve --marketplace llkhacquan/claude-mods
+/plugin marketplace add llkhacquan/qflow-kit
+/plugin install auto-approve@claude-mods
 ```
 
 A permission gate. It runs before every tool call and either lets the call run with no prompt, or
