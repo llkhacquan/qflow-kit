@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# install-links <skill dir> <bin dir> <script>...
+# install-links <skill dir> <hook dir> <bin dir> <script>...  (a script is bin/<name>, or a repo-relative path)
 set -euo pipefail
 
 flow="$(cd "$(dirname "$0")/.." && pwd -P)"
-skill_dir="$1" bin_dir="$2"
-shift 2
+skill_dir="$1" hook_dir="$2" bin_dir="$3"
+shift 3
 
 # links point into this checkout: one made from a linked git worktree dangles once the worktree is removed
 if [ "${FORCE:-}" != 1 ] && dirs="$(git -C "$flow" rev-parse --path-format=absolute --git-dir --git-common-dir 2>/dev/null)"; then
@@ -23,11 +23,16 @@ link() {
   ln -sfn "$src" "$dst"
 }
 
-mkdir -p "$skill_dir" "$bin_dir"
+mkdir -p "$skill_dir" "$hook_dir" "$bin_dir"
 for d in "$flow"/claude/skills/*/; do
   d="${d%/}"
   link "$d" "$skill_dir/$(basename "$d")"
 done
+for h in "$flow"/claude/hooks/*; do
+  link "$h" "$hook_dir/$(basename "$h")"
+done
 for s in "$@"; do
-  link "$flow/bin/$s" "$bin_dir/$s"
+  [[ $s == */* ]] || s="bin/$s"
+  [ -e "$flow/$s" ] || { echo "install-links: $s not found" >&2; exit 1; }
+  link "$flow/$s" "$bin_dir/$(basename "$s")"
 done

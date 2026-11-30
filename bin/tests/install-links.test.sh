@@ -14,18 +14,18 @@ check() { # name want got
 
 copy_kit() { # dest
   mkdir -p "$1"
-  mkdir -p "$1/claude"; cp -R "$SRC/claude/skills" "$1/claude/"; cp -R "$SRC/bin" "$1/"
+  mkdir -p "$1/claude"; cp -R "$SRC/claude/skills" "$SRC/claude/hooks" "$1/claude/"; mkdir -p "$1/tmux"; cp "$SRC/tmux/tmux-place-window" "$1/tmux/"; cp -R "$SRC/bin" "$1/"
 }
 
 run() { # kit-dir home
-  "$1/bin/install-links" "$2/skills" "$2/bin" wt pane-peek 2>&1
+  "$1/bin/install-links" "$2/skills" "$2/hooks" "$2/bin" wt pane-peek tmux/tmux-place-window 2>&1
 }
 
 links_in() { # home
-  find "$1/skills" "$1/bin" -type l 2>/dev/null | wc -l | tr -d ' '
+  find "$1/skills" "$1/hooks" "$1/bin" -type l 2>/dev/null | wc -l | tr -d ' '
 }
 
-want_links=$(( $(ls -d "$SRC"/claude/skills/*/ | wc -l) + 2 ))
+want_links=$(( $(ls -d "$SRC"/claude/skills/*/ | wc -l) + $(ls "$SRC"/claude/hooks | wc -l) + 3 ))
 
 repo="$ROOT/repo"
 copy_kit "$repo/kit"
@@ -35,6 +35,8 @@ git -C "$repo" -c user.name=t -c user.email=t@t commit -qm init
 run "$repo/kit" "$ROOT/h1" >/dev/null
 check "main checkout, kit as a subdir: links made" "$want_links" "$(links_in "$ROOT/h1")"
 check "skill link target" "$repo/kit/claude/skills/wt" "$(readlink "$ROOT/h1/skills/wt")"
+check "hook link target" "$repo/kit/claude/hooks/follower-ask-record.cjs" "$(readlink "$ROOT/h1/hooks/follower-ask-record.cjs")"
+check "repo-relative script link target" "$repo/kit/tmux/tmux-place-window" "$(readlink "$ROOT/h1/bin/tmux-place-window")"
 
 git -C "$repo" worktree add -q --detach "$ROOT/wt1"
 out="$(run "$ROOT/wt1/kit" "$ROOT/h2")"

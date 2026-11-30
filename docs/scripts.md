@@ -71,6 +71,22 @@ Test: `bin/tests/herdr-claude-resurrect.test.sh` (fake `hc`, a `claude`-named pa
 
 `bin/sidebar-focus-send <pane> <window>`: the `after-select-pane` tmux hook. Sends `pane|window` to the daemon's `focus.sock` with `socat` instead of forking the `qflow` binary (an EDR scan per exec); falls back to `qflow on-focus` when the socket is not bound. `sidebar-go/sidebar.tmux` finds it next to the `qflow` binary. Needs `socat`.
 
+## claude-lean
+
+Headless `claude -p` with almost no context, on the normal interactive login: `--system-prompt` replaces the harness prompt, `--tools ""` drops every built-in tool schema, `--setting-sources ""` drops settings/hooks/CLAUDE.md, `--disable-slash-commands` drops skills, `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` drops the cwd's auto-memory index. A "reply OK" call is ~600 in-tokens, vs ~33k for plain `claude -p`.
+
+- `claude-lean [-m MODEL] [-s SYS | -S FILE] [-t TOOLS] [-P PLUGIN_DIR]... [-j] [PROMPT]`; the prompt comes from args or stdin.
+- `-t "Read,Grep"` enables built-in tools; `-P <dir>` loads a plugin's skills (as `<plugin>:<skill>`) and enables `Skill`. With `-P`, `~/.claude/skills` and bundled skills come back too - the CLI has no flag to hide them.
+- Lives in `bin/claude-lean`; `make install` links it.
+- `-j` prints the raw JSON (usage, cost, duration). Without it, an error goes to stderr with exit 1.
+- A `claude setup-token` OAuth token does not work for this: the org refuses it ("subscription access disabled").
+
+## tmux-place-window
+
+`after-new-window` hook. Moves a new window into its repo's block so repo windows stay contiguous, main worktree first: a main-worktree window lands after the last main window, a linked-worktree window at the block's tail (`repo, repo, wt-a, wt-b`). Repo identity comes from `git rev-parse --git-common-dir`, so linked worktrees group with their parent repo. Non-repo paths (home, `~/.config`) are left alone. The path of a window is the cwd of its first pane that is not the sidebar (`pane_title` = `Sidebar`); a window resolves `#{pane_current_path}` to its active pane, which is the sidebar (cwd `$HOME`) while it has focus. A sidebar-only window counts as not in a repo. It only runs on `after-new-window` and only moves the new window, so a follower `wt` placed next to its group in another repo's block stays there. It never lands a window right before a `@wt_group`-tagged window: it skips past that run, so a lead/follow group stays contiguous.
+
+Lives in `tmux/tmux-place-window`; `make install` links it, the hook line is in the README. Test: `tmux/tests/tmux-place-window.test.sh`.
+
 ## tmux-isolated (tests)
 
 `bin/tests/lib/tmux-isolated <cmd> [args...]` runs a test so it cannot reach the user's live tmux server. Every test that may start or call tmux runs under it:

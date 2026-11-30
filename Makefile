@@ -4,11 +4,14 @@ BINS := qflow sidebar-notify
 INSTALL_DIR ?= $(HOME)/.local/bin
 MOD_DIR := $(HOME)/.local/share/tmux-sidebar/mods/sidebar-feed
 SKILL_DIR ?= $(HOME)/.claude/skills
+HOOK_DIR ?= $(HOME)/.claude/hooks
 HERDR_DIR ?= $(HOME)/.config/herdr-app
 HERDR_STAMPS ?= $(HOME)/.local/state/qflow/herdr-stamps
-HERDR_MODS := qsidebar qprefix qboard qdrag qpanel qfooter qstatus qopen qheader
+# qopen runs ~/.tmux/scripts/fzf-url-copy.sh, which the kit does not ship: HERDR_OPT_MODS=qopen adds it
+HERDR_OPT_MODS ?=
+HERDR_MODS := qsidebar qprefix qboard qdrag qpanel qfooter qstatus qheader $(HERDR_OPT_MODS)
 CORE_LINK_SCRIPTS := wt pane-peek term
-LINK_SCRIPTS := $(CORE_LINK_SCRIPTS) sidebar-focus-send herdr-claude-resurrect
+LINK_SCRIPTS := $(CORE_LINK_SCRIPTS) sidebar-focus-send herdr-claude-resurrect claude-lean tmux/tmux-place-window
 
 # build-<bin> stays off .PHONY: make skips pattern rules for phony targets, so
 # install-sidebar-notify would ship a stale .bin. The recipe runs every time anyway.
@@ -87,10 +90,10 @@ test-herdr:
 	cd $(ROOT_DIR) && node --test herdr/tests
 
 install-links: require-main-checkout
-	"$(ROOT_DIR)/bin/install-links" "$(SKILL_DIR)" "$(INSTALL_DIR)" $(LINK_SCRIPTS)
+	"$(ROOT_DIR)/bin/install-links" "$(SKILL_DIR)" "$(HOOK_DIR)" "$(INSTALL_DIR)" $(LINK_SCRIPTS)
 
 install-core: require-main-checkout install-qflow install-mods
-	"$(ROOT_DIR)/bin/install-links" "$(SKILL_DIR)" "$(INSTALL_DIR)" $(CORE_LINK_SCRIPTS)
+	"$(ROOT_DIR)/bin/install-links" "$(SKILL_DIR)" "$(HOOK_DIR)" "$(INSTALL_DIR)" $(CORE_LINK_SCRIPTS)
 
 install: require-main-checkout install-qflow install-mods install-sidebar-go install-sidebar-notify install-mod install-sidebar-rust-bin install-links install-herdr
 	$(INSTALL_DIR)/qflow reload

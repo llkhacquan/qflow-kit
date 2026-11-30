@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+# Headless `claude -p` with almost no context, on the normal interactive login.
+#
+# Measured 2026-11-05, haiku, prompt "reply OK":
+#   plain claude -p                                     32,791 in-tokens
+#   + --system-prompt, --setting-sources "", tools denied one by one  12,888
+#   + --tools "" (no built-in tool schemas at all)         668   <- this script
+#
+# Settings, hooks, CLAUDE.md and MCP are dropped; -P adds back the plugin dirs asked for.
+# upstream: -P re-enables skills, and ~/.claude/skills plus bundled skills come
+# back with it - --setting-sources "" does not hide them.
+set -euo pipefail
+
+# upstream: --setting-sources "" still loads the cwd's auto-memory MEMORY.md (~3.9k tokens in a big repo).
+export CLAUDE_CODE_DISABLE_AUTO_MEMORY=1
+
+usage() {
+	cat >&2 <<'EOF'
+usage: claude-lean [-m MODEL] [-s SYSTEM | -S FILE] [-t TOOLS] [-P PLUGIN_DIR]... [-j] [PROMPT...]
+
+  -m  model (haiku, sonnet, opus or a full id)   default: CLI default
+  -s  system prompt text                         default: "Answer directly."
+  -S  system prompt from file
+  -t  built-in tools to enable, e.g. "Read,Grep,Glob"   default: none
+  -P  plugin dir to load (repeatable); its skills load as <plugin>:<skill>
+      and the Skill tool is enabled for them
+  -j  print the raw --output-format json (usage, cost, duration)
+
+Prompt comes from PROMPT args, or stdin when none are given.
+EOF
+}
+
+sys="Answer directly."
+tools=""
+model=""
+json=0
+plugins=()
+while getopts ':m:s:S:t:P:jh' opt; do
+	case "$opt" in
+	m) model="$OPTARG" ;;
+	s) sys="$OPTARG" ;;
+	S) sys=$(cat "$OPTARG") ;;
+	t) tools="$OPTARG" ;;
+	P) plugins+=("$OPTARG") ;;
+	j) json=1 ;;
+	h)
+		usage
+		exit 0
+		;;
+	*)
+		usage
+		exit 64
+		;;
+	esac
+done
+shift $((OPTIND - 1))
+
+args=(
+	-p
+	--system-prompt "$sys"
+	--setting-sources ""
+	--strict-mcp-config
+	--no-session-persistence
+)
+[ -n "$model" ] && args+=(--model "$model")
+
+if [ "${#plugins[@]}" -gt 0 ]; then
+	for d in "${plugins[@]}"; do
+		[ -f "$d/.claude-plugin/plugin.json" ] || {
+			echo "claude-lean: not a plugin dir (no .claude-plugin/plugin.json): $d" >&2
+			exit 66
+		}
+		args+=(--plugin-dir "$d")
+	done
+	case ",$tools," in *",Skill,"*) ;; *) tools="${tools:+$tools,}Skill" ;; esac
+else
+	args+=(--disable-slash-commands)
+fi
+args+=(--tools "$tools")
+
+if [ $# -gt 0 ]; then
+	prompt="$*"
+else
+	prompt=$(cat)
+fi
+
+if [ "$json" = 1 ]; then
+	printf '%s\n' "$prompt" | claude "${args[@]}" --output-format json
+	exit
+fi
+
+resp=$(printf '%s\n' "$prompt" | claude "${args[@]}" --output-format json)
+if [ "$(jq -r '.is_error' <<<"$resp")" != "false" ]; then
+	echo "claude-lean: $(jq -r '.result // .' <<<"$resp")" >&2
+	exit 1
+fi
+jq -r '.result' <<<"$resp"

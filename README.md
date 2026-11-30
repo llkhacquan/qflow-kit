@@ -30,7 +30,7 @@ git clone https://github.com/llkhacquan/qflow-kit.git && cd qflow-kit
 make install-core
 ```
 
-`make install-core` builds `qflow` into `~/.local/bin`, copies the `qboard` and `qdesk` mods to `~/.local/share/qflow/mods/`, links the skills (`lead`, `follow`, `wt`, `gh-watch`) into `~/.claude/skills` and the `wt`, `pane-peek`, `term` scripts into `~/.local/bin`. Run it from the main checkout, not a git worktree. Rerun it after every pull.
+`make install-core` builds `qflow` into `~/.local/bin`, copies the `qboard` and `qdesk` mods to `~/.local/share/qflow/mods/`, links the skills (`lead`, `follow`, `wt`, `gh-watch`) into `~/.claude/skills`, the hooks in `claude/hooks/` into `~/.claude/hooks` and the `wt`, `pane-peek`, `term` scripts into `~/.local/bin`. Run it from the main checkout, not a git worktree. Rerun it after every pull.
 
 Then, in the `env` block of `~/.claude/settings.json` (absolute paths, no `~`):
 
@@ -40,20 +40,28 @@ Then, in the `env` block of `~/.claude/settings.json` (absolute paths, no `~`):
 
 The `qboard` mod also denies `AskUserQuestion` in a follower session, so no `settings.json` hook is needed for that.
 
+So the leader sees when a follower waits on a dialog, add this to the `hooks` block of the same file:
+
+```json
+"Notification": [{ "hooks": [{ "type": "command", "command": "node \"$HOME/.claude/hooks/follower-ask-record.cjs\"", "timeout": 3, "async": true }] }]
+```
+
+On Herdr, `wt here` and `wt restart` respawn the pane through `term respawn`, which needs this line in `~/.zshrc` (zsh only): `source /path/to/qflow-kit/herdr/shell/term-respawn.zsh`.
+
 The sidebar is optional: the full `make install` below adds it.
 
 `task-flow`, `discuss` and `commit-fold` are not part of flow. A brief that names one of them needs it installed separately.
 
 ## Install (full, with the sidebar)
 
-Needs macOS or Linux with `go` (see `go.mod`), `cargo` (Rust 2024 edition), `tmux` 3.2+, `jq`, `flock`, `rsync`, `socat` and `claude` on `PATH`, and `~/.local/bin` on `PATH`.
+Needs macOS or Linux with `go` (see `go.mod`), `cargo` (Rust 2024 edition), `tmux` 3.2+, `node`, `jq`, `flock`, `rsync`, `socat` and `claude` on `PATH`, and `~/.local/bin` on `PATH`.
 
 ```bash
 git clone https://github.com/llkhacquan/qflow-kit.git && cd qflow-kit
 make install
 ```
 
-`make install` builds and copies `qflow`, `sidebar-notify` and `sidebar-rust` to `~/.local/bin` (plus a `sidebar-go` link to `qflow`), copies the mods to `~/.local/share/`, links the skills (`lead`, `follow`, `wt`, `gh-watch`) into `~/.claude/skills` and the `wt`, `pane-peek`, `sidebar-focus-send` scripts into `~/.local/bin`, then restarts any live sidebar panes. Run it from the main checkout, not a git worktree: links into a worktree dangle once it is removed, so `install-links` skips there. Rerun it after every pull.
+`make install` builds and copies `qflow`, `sidebar-notify` and `sidebar-rust` to `~/.local/bin` (plus a `sidebar-go` link to `qflow`), copies the mods to `~/.local/share/`, links the skills (`lead`, `follow`, `wt`, `gh-watch`) into `~/.claude/skills`, the hooks into `~/.claude/hooks`, the `wt`, `pane-peek`, `term`, `sidebar-focus-send`, `herdr-claude-resurrect`, `claude-lean` and `tmux-place-window` scripts into `~/.local/bin`, links the Herdr mods into `~/.config/herdr-app/mods`, then restarts any live sidebar panes. Run it from the main checkout, not a git worktree: links into a worktree dangle once it is removed, so `install-links` skips there. Rerun it after every pull.
 
 Then tell claude where the mods are, in the `env` block of `~/.claude/settings.json` (absolute paths, `<home>` = your `$HOME`, no `~`):
 
@@ -66,6 +74,13 @@ And load the sidebar from `~/.tmux.conf`:
 ```tmux
 run-shell /path/to/qflow-kit/sidebar-go/sidebar.tmux
 ```
+
+Optional wiring:
+
+- tmux: keep a repo's windows together, main checkout first: `set-hook -g after-new-window "run-shell -b '$HOME/.local/bin/tmux-place-window #{window_id}'"` in `~/.tmux.conf`.
+- Herdr: the `qopen` mod (URL and file picker) runs `~/.tmux/scripts/fzf-url-copy.sh`, which the kit does not ship. Bring your own, then `make install-herdr HERDR_OPT_MODS=qopen`. Without it, prefix `u` and the `qopen` palette entry do nothing.
+- Herdr: `install-herdr` also adds missing global keys to `~/.config/herdr-app/keys.json` (`ctrl-space`, `f12`, `cmd-shift-b`, ...) and deletes the stock `cmd-n` binding. Details: `docs/herdr-prefix.md`.
+- The `qheader` recap line runs `claude-lean` (haiku); without a claude login it is just left out.
 
 Restart claude sessions to pick up the mods; `tmux source-file ~/.tmux.conf` for the sidebar.
 
