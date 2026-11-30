@@ -9,19 +9,19 @@
     {
       "name": "auto-approve",
       "description": "Answers permission prompts for you: allows routine tool calls, asks you on risky ones",
-      "source": "./plugins/auto-approve",
+      "source": "./claude/mods/auto-approve",
       "category": "security"
     },
     {
       "name": "qboard",
       "description": "Question board: Claude puts open questions on a side pane with stable Q<n> ids, you answer with a click or Q<n> <option>",
-      "source": "./plugins/qboard",
+      "source": "./claude/mods/qboard",
       "category": "productivity"
     },
     {
       "name": "sidebar",
       "description": "Shows every live Claude Code session as a card in a side pane, with an optional tmux jump",
-      "source": "./plugins/sidebar",
+      "source": "./claude/mods/sidebar",
       "category": "productivity"
     }
   ]

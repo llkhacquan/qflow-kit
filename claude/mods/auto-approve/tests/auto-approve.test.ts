@@ -287,7 +287,7 @@ test('a change to a rules file of the gate always asks, a read does not', () => 
     'wc -l ~/.config/auto-approve/rules.txt',
     'grep -n ALLOW .git/auto-approve-rules.txt | head -5',
     'cp a.txt b.txt',
-    'mkdir -p plugins/auto-approve/tests',
+    'mkdir -p claude/mods/auto-approve/tests',
     'cp .gitignore /tmp/x',
     'git clone https://github.com/o/r.git && mkdir out',
     'cp -r .github /tmp/x',

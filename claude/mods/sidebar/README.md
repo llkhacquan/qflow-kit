@@ -94,12 +94,12 @@ Start a session with `CLAUDE_SIDEBAR_DEBUG=1`. It then keeps cards older than 90
 ## Develop
 
 ```bash
-claude plugin validate plugins/sidebar
-claude plugin test plugins/sidebar
-npx -p typescript tsc -p plugins/sidebar
+claude plugin validate claude/mods/sidebar
+claude plugin test claude/mods/sidebar
+npx -p typescript tsc -p claude/mods/sidebar
 ```
 
-`tsc` needs `.claude-plugin/types/`, which is not in the repo. Claude Code writes that folder the first time it loads the mod: start one session with `claude --plugin-dir plugins/sidebar`.
+`tsc` needs `.claude-plugin/types/`, which is not in the repo. Claude Code writes that folder the first time it loads the mod: start one session with `claude --plugin-dir claude/mods/sidebar`.
 
 ## Cost
 

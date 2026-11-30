@@ -118,7 +118,7 @@ moved to the repo or global file.
 ## Develop
 
 ```
-claude --plugin-dir plugins/auto-approve
-claude plugin validate plugins/auto-approve
-claude plugin test plugins/auto-approve
+claude --plugin-dir claude/mods/auto-approve
+claude plugin validate claude/mods/auto-approve
+claude plugin test claude/mods/auto-approve
 ```

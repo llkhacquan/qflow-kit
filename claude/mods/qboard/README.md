@@ -82,9 +82,9 @@ When a turn ends on a question written only in chat (a list of options, a `Lean 
 ## Develop
 
 ```bash
-claude plugin validate plugins/qboard
-claude plugin test plugins/qboard
-npx -p typescript tsc -p plugins/qboard
+claude plugin validate claude/mods/qboard
+claude plugin test claude/mods/qboard
+npx -p typescript tsc -p claude/mods/qboard
 ```
 
-`tsc` needs `.claude-plugin/types/`, which is not in the repo. Claude Code writes that folder the first time it loads the mod: start one session with `claude --plugin-dir plugins/qboard`.
+`tsc` needs `.claude-plugin/types/`, which is not in the repo. Claude Code writes that folder the first time it loads the mod: start one session with `claude --plugin-dir claude/mods/qboard`.
