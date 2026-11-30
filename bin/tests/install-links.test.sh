@@ -41,6 +41,9 @@ out="$(run "$ROOT/wt1/kit" "$ROOT/h2")"
 check "linked worktree: no links" "0" "$(links_in "$ROOT/h2")"
 check "linked worktree: says skipped" "1" "$(grep -c 'skipped' <<<"$out")"
 
+out="$(FORCE=1 run "$ROOT/wt1/kit" "$ROOT/h5")"
+check "linked worktree, FORCE=1: links made" "$want_links" "$(links_in "$ROOT/h5")"
+
 copy_kit "$ROOT/plain/kit"
 out="$(run "$ROOT/plain/kit" "$ROOT/h3")"
 check "no git: links made" "$want_links" "$(links_in "$ROOT/h3")"

@@ -7,7 +7,7 @@ skill_dir="$1" bin_dir="$2"
 shift 2
 
 # links point into this checkout: one made from a linked git worktree dangles once the worktree is removed
-if dirs="$(git -C "$flow" rev-parse --path-format=absolute --git-dir --git-common-dir 2>/dev/null)"; then
+if [ "${FORCE:-}" != 1 ] && dirs="$(git -C "$flow" rev-parse --path-format=absolute --git-dir --git-common-dir 2>/dev/null)"; then
   if [ "$(sed -n 1p <<<"$dirs")" != "$(sed -n 2p <<<"$dirs")" ]; then
     echo "install-links: skipped, $flow is a git worktree"
     exit 0
