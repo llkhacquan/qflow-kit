@@ -1,22 +1,28 @@
 #!/usr/bin/env python3
-"""check-copy [flow-dir]: fail when flow/ holds a personal value or a path that leaves flow/.
+"""check-copy [repo-dir]: fail when the repo holds a personal value or a path that leaves the repo root.
 
 Tracked and untracked (not ignored) files are scanned; only tracked files count as paths that exist.
-A path leaves flow/ when a ../ chain resolves above flow/, or when a relative path
-(its first two segments or more) only exists in the repo that holds flow/.
-Known exceptions go in flow/.check-copy-allow, one "<file> <path>" per line.
-Words that must never ship (work names) go in the user's config, outside flow/:
+A path leaves the root when a ../ chain resolves above it (also right after )/ "/ }/, the
+dirname-of-script idiom), or when a relative path (its first two segments or more) only exists
+in a git repo that holds the root as a subdir. A ../ chain after a bare $VAR/ always counts: where
+$VAR points is unknown, so allow it in .check-copy-allow when it stays inside.
+Known exceptions go in .check-copy-allow at the root, one "<file> <path>" per line.
+Words that must never ship (work names) go in the user's config, outside the repo:
 `deny = [...]` regexes under `[check_copy]` in $QMUX_CONFIG or ~/.config/qmux/config.toml,
 matched case-insensitive as whole words in every file, fixtures included.
 """
+import getpass
 import os
 import re
 import subprocess
 import sys
 
 # char class keeps this pattern from matching this file itself
-PERSONAL = re.compile(r"/User[s]/")
+PERSONAL = r"/User[s]/"
 PATH = re.compile(r"(?<![\w.~$/-])((?:\.\./)+[\w.*/-]*|[\w.-]+/[\w.*/-]+)")
+# a ../ chain after $(dirname "$0")/ or "${DIR}"/ : the lookbehind of PATH skips it
+CHAIN = re.compile(r'[)"}]/((?:\.\./)+[\w.*/-]*)')
+VAR_CHAIN = re.compile(r'\$\w+/((?:\.\./)+[\w.*/-]*)')
 SKIP_DIRS = {"fixtures", "target", "node_modules", ".git"}
 
 
@@ -95,19 +101,26 @@ def load_deny():
         sys.exit(f"check-copy: {path}: {e}")
 
 
+def personal_re():
+    try:
+        login = getpass.getuser()
+    except (KeyError, OSError):
+        return re.compile(PERSONAL)
+    return re.compile(rf"{PERSONAL}|/home/{re.escape(login)}\b")
+
+
 def main():
     flow = os.path.realpath(sys.argv[1] if len(sys.argv) > 1 else ".")
     parent = os.path.dirname(flow)
     allow = load_allow(flow)
     deny = load_deny()
+    personal = personal_re()
     tracked = tracked_paths(flow)
     bad = 0
     for rel in sorted(filter(None, git_lines(flow, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "."))):
         if rel == ".check-copy-allow":
             continue
         skipped = SKIP_DIRS.intersection(rel.split("/")[:-1])
-        if skipped and not deny:
-            continue
         f = os.path.join(flow, rel)
         try:
             with open(f, encoding="utf-8") as fh:
@@ -120,15 +133,19 @@ def main():
             if m:
                 print(f"{rel}:{n}: denied word {m.group(0)!r}")
                 bad += 1
-            if skipped:
-                continue
-            m = PERSONAL.search(line)
+            m = personal.search(line)
             if m:
                 print(f"{rel}:{n}: personal value {m.group(0)!r}")
                 bad += 1
-            for t in PATH.findall(line):
+            if skipped:
+                continue
+            for t in VAR_CHAIN.findall(line):
+                if (rel, t) not in allow:
+                    print(f"{rel}:{n}: path from an unknown $VAR {t!r}")
+                    bad += 1
+            for t in PATH.findall(line) + CHAIN.findall(line):
                 if (rel, t) not in allow and leaves(t, fdir, flow, parent, tracked):
-                    print(f"{rel}:{n}: path outside flow/ {t!r}")
+                    print(f"{rel}:{n}: path outside the repo root {t!r}")
                     bad += 1
     if bad:
         print(f"check-copy: {bad} problem(s)", file=sys.stderr)

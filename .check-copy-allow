@@ -1,1 +1,3 @@
 # Mentions of files that live outside this repo, one "<file> <path>" per line.
+bin/tests/wt-qrole.test.sh ../.bin/qflow
+bin/tests/wt-qrole.test.sh ../tmux
