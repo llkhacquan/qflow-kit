@@ -59,6 +59,53 @@ sid_live() {
   ' <(TZ=UTC LC_ALL=C ps -Ao pid=,lstart=) <(printf '%s\n' "$entries")
 }
 
+qflow_state="$HOME/.local/state/qflow"
+rearm_prompt='[resurrect] This session was down (reboot, Herdr core loss or a kill). Read the SessionStart note about waits that died, restart the ones you still need, then go on as before.'
+
+# same check as rearm-waits.cjs alive(): pid plus its start time, so a reused pid is dead
+proc_alive() {
+  local start
+  start="$(TZ=UTC LC_ALL=C ps -o lstart= -p "$1" 2>/dev/null)" || return 1
+  [ "$(xargs <<<"$start")" = "$(xargs <<<"$2")" ]
+}
+
+rec_dead() {
+  local pid start
+  IFS=$'\t' read -r pid start < <(jq -r '[.pid // 0, .procStart // ""] | @tsv' "$1" 2>/dev/null) || return 1
+  [[ "$pid" =~ ^[0-9]+$ ]] && [ "$pid" -gt 1 ] && ! proc_alive "$pid" "$start"
+}
+
+# dead sleeper record => its qflow sleep line: gh gets --since, --for the time left; keep in step with rearm-waits deadSleep()
+sleep_again_cmd() {
+  local rec="$qflow_state/sleep/$1.json"
+  [ -f "$rec" ] && rec_dead "$rec" || return 1
+  jq -r --arg sid "$1" --arg cmd "$2" --argjson now "$(date +%s)" '
+    def secs: capture("^((?<h>[0-9]+)h)?((?<m>[0-9]+)m)?((?<s>[0-9.]+)s)?$")
+      | ((.h // "0" | tonumber) * 3600 + (.m // "0" | tonumber) * 60 + (.s // "0" | tonumber));
+    select(.sid == $sid)
+    | (if .for then ((.for | secs? // null) as $d | if $d then ($d - ($now - (.since // $now)) | ceil) else null end) else null end) as $left
+    | select($left == null or $left > 0)
+    | ["qflow", "sleep", "--sid", .sid, "--name", (.name // ""), "--cmd", $cmd]
+      + (if (.gh // "") != "" then
+           (.gh | split(" ") | map(select(. != ""))) as $g
+           | ["--gh", (if ($g | any(test("^--?since(=|$)"))) or ($g | join(" ") | test("\\bpr-update\\b")) or (.since | not)
+                       then $g else $g + ["--since", (.since | todate)] end | join(" "))]
+         else [] end)
+      + (if $left then ["--for", "\($left)s"] else [] end)
+      + (if (.prompt // "") != "" then ["--prompt", .prompt] else [] end)
+    | @sh' "$rec" 2>/dev/null | grep .
+}
+
+dead_waits() {
+  local f
+  for f in "$qflow_state/waits/$1"-*.json; do
+    [ -f "$f" ] && [[ "${f##*/}" =~ ^$1-[0-9]+\.json$ ]] || continue
+    jq -e --arg sid "$1" '.sid == $sid and (.args | type == "array")' "$f" >/dev/null 2>&1 || continue
+    rec_dead "$f" && return 0
+  done
+  return 1
+}
+
 resume_cmd() {
   local shell_pid="$1" t rc=0 err sid model
   in_herdr || return 0
@@ -87,11 +134,23 @@ resume_cmd() {
     echo "herdr-claude-resurrect: claude $sid already runs elsewhere, not resumed here" >&2
     return 0
   fi
-  if [ -n "$model" ]; then
-    printf 'QLAUDE_MODEL=%q qlaude --resume %q\n' "$model" "$sid"
-  else
-    printf 'claude --resume %q\n' "$sid"
+  local backend=claude line
+  [ -z "$model" ] || backend="$(printf 'QLAUDE_MODEL=%q qlaude' "$model")"
+  # a sleeper killed while asleep goes back to sleep: no claude start, its gh wait and timer return
+  if line="$(sleep_again_cmd "$sid" "$backend")"; then
+    # no claude starts, so no SessionStart hook sets the labels back for the next loss
+    hc label "$HC_TERMINAL_ID" "claude.sid=$sid" "claude.model=$model" >/dev/null
+    echo "$line"
+    log "$HC_TERMINAL_ID shell=$shell_pid: sleep again $sid model=$model"
+    return 0
   fi
+  # a resume with no prompt runs no turn, so the rearm-waits note would sit unread until hibernate
+  if { [ -f "$qflow_state/sleep/$sid.json" ] && rec_dead "$qflow_state/sleep/$sid.json"; } || dead_waits "$sid"; then
+    printf '%s --resume %q %q\n' "$backend" "$sid" "$rearm_prompt"
+    log "$HC_TERMINAL_ID shell=$shell_pid: resume $sid model=$model with rearm prompt"
+    return 0
+  fi
+  printf '%s --resume %q\n' "$backend" "$sid"
   log "$HC_TERMINAL_ID shell=$shell_pid: resume $sid model=$model"
 }
 

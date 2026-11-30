@@ -108,6 +108,57 @@ printf '{"pid":%s,"sessionId":"%s","procStart":"Mon Jan  1 00:00:00 2001"}' "$li
 check "reused pid is not live" "claude --resume $SID" "$(resume)"
 kill "$live" 2>/dev/null
 
+export HOME="$TMPDIR_TEST/home"
+SLEEP_REC="$HOME/.local/state/qflow/sleep/$SID.json"
+WAITS="$HOME/.local/state/qflow/waits"
+mkdir -p "${SLEEP_REC%/*}" "$WAITS"
+dead=$(sh -c 'sh -c "exit 0" & echo $!')
+REARM=$(printf %q '[resurrect] This session was down (reboot, Herdr core loss or a kill). Read the SessionStart note about waits that died, restart the ones you still need, then go on as before.')
+since=$(( $(date +%s) - 60 ))
+since_iso=$(jq -nr --argjson s "$since" '$s | todate')
+for_left() { sed -E "s/'--for' '[0-9]+s'/--for N/" <<<"$1"; }
+
+terminal 100 '["/bin/zsh","-l"]' "$SID" ""
+printf '{"sid":"%s","name":"t-a","pid":%s,"procStart":"x","gh":"--pr 7 --until review","for":"100h0m0s","prompt":"go on","since":%s}' \
+  "$SID" "$dead" "$since" > "$SLEEP_REC"
+got="$(resume)"
+check "dead sleeper sleeps again with gh since, time left, prompt" \
+  "'qflow' 'sleep' '--sid' '$SID' '--name' 't-a' '--cmd' 'claude' '--gh' '--pr 7 --until review --since $since_iso' --for N '--prompt' 'go on'" \
+  "$(for_left "$got")"
+left=$(sed -nE "s/.*'--for' '([0-9]+)s'.*/\1/p" <<<"$got")
+check "time left counts from since" 1 "$(( left > 359930 && left <= 359940 ))"
+check "sleep again keeps the labels for the next loss" "t7 claude.sid= claude.model=
+t7 claude.sid=$SID claude.model=" "$(cat "$LABELS")"
+printf '{"sid":"%s","pid":%s,"procStart":"x","gh":"--until=pr-update --repo o/r","since":%s}' "$SID" "$dead" "$since" > "$SLEEP_REC"
+check "repo mode gh gets no since" \
+  "'qflow' 'sleep' '--sid' '$SID' '--name' '' '--cmd' 'claude' '--gh' '--until=pr-update --repo o/r'" "$(resume)"
+check "sleep again is logged" "t7 shell=100: sleep again $SID model=" "$(tail -n1 "$RLOG" | cut -d' ' -f3-)"
+
+terminal 100 '["/bin/zsh","-l"]' "$SID" "@cf/zai-org/glm-5.3[1m]"
+printf '{"sid":"%s","pid":%s,"procStart":"x","gh":"--pr 7 --since 2026-01-01T00:00:00Z","since":%s}' "$SID" "$dead" "$since" > "$SLEEP_REC"
+check "gateway sleeper keeps qlaude, gh keeps its own since" \
+  "'qflow' 'sleep' '--sid' '$SID' '--name' '' '--cmd' 'QLAUDE_MODEL=@cf/zai-org/glm-5.3\\[1m\\] qlaude' '--gh' '--pr 7 --since 2026-01-01T00:00:00Z'" \
+  "$(resume)"
+
+terminal 100 '["/bin/zsh","-l"]' "$SID" ""
+printf '{"sid":"%s","pid":%s,"procStart":"x","for":"1m0s","since":%s}' "$SID" "$dead" "$(( since - 600 ))" > "$SLEEP_REC"
+check "sleeper timer ran out => resume with rearm prompt" "claude --resume $SID $REARM" "$(resume)"
+check "rearm resume is logged" "t7 shell=100: resume $SID model= with rearm prompt" "$(tail -n1 "$RLOG" | cut -d' ' -f3-)"
+
+sleep 30 &
+live=$!
+printf '{"sid":"%s","pid":%s,"procStart":"%s","for":"1m0s","since":%s}' "$SID" "$live" \
+  "$(TZ=UTC LC_ALL=C ps -o lstart= -p "$live")" "$since" > "$SLEEP_REC"
+check "live sleeper record => plain resume" "claude --resume $SID" "$(resume)"
+kill "$live" 2>/dev/null
+rm "$SLEEP_REC"
+
+printf '{"sid":"%s","pid":%s,"procStart":"x","args":["--pr","7"]}' "$SID" "$dead" > "$WAITS/$SID-123.json"
+check "dead gh-wait => resume with rearm prompt" "claude --resume $SID $REARM" "$(resume)"
+printf '{"sid":"other","pid":%s,"procStart":"x","args":["--pr","7"]}' "$dead" > "$WAITS/$SID-123.json"
+check "waits record of another sid => plain resume" "claude --resume $SID" "$(resume)"
+rm "$WAITS/$SID-123.json"
+
 ZDOT="$TMPDIR_TEST/zdot"
 mkdir -p "$ZDOT"
 cp "$REPO/herdr/shell/term-respawn.zsh" "$ZDOT/.zshrc"
