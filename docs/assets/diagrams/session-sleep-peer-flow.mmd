@@ -1,0 +1,15 @@
+sequenceDiagram
+  participant FO as follower (live)
+  participant QR as qflow role leader
+  participant SL as leader's qflow sleep
+  participant WF as wake file
+  participant CL as leader claude (resumed)
+  FO->>QR: who is my leader?
+  QR-->>FO: leader name (sleeper registry looks live)
+  FO->>SL: SendMessage: auth line + user frame
+  SL->>WF: append frame, fsync
+  SL-->>FO: close connection (= delivered)
+  SL->>SL: unlink registry, key, socket; drain backlog
+  SL->>CL: exec claude --resume sid "[wake] message from follower, read wake file"
+  CL->>WF: Read (tool result, not user text)
+  CL->>FO: reply with SendMessage

@@ -1,0 +1,165 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  echo "usage: pane-peek <session-id|pid|%pane|tN|session:window|window-name> [-n lines] [--png [path]] [--transcript]" >&2
+  exit 2
+}
+
+SESSIONS_DIR="${PANE_PEEK_SESSIONS_DIR:-$HOME/.claude/sessions}"
+PROJECTS_DIR="${PANE_PEEK_PROJECTS_DIR:-$HOME/.claude/projects}"
+FEED_DIR="${PANE_PEEK_FEED_DIR:-${TMUX_SIDEBAR_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/tmux-sidebar}/session}"
+TERM_BIN="$(dirname "$(readlink -f "$0")")/term"
+target="" lines=0 png=0 png_path="" transcript=0
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -n) [ $# -ge 2 ] || usage; lines="$2"; shift 2 ;;
+    --png)
+      png=1; shift
+      if [ $# -gt 0 ] && [[ "$1" != -* ]] && [ -n "$target" ]; then png_path="$1"; shift; fi
+      ;;
+    --transcript) transcript=1; shift ;;
+    -h|--help) usage ;;
+    -*) usage ;;
+    *) [ -z "$target" ] || usage; target="$1"; shift ;;
+  esac
+done
+[ -n "$target" ] || usage
+[[ "$lines" =~ ^[0-9]+$ ]] || usage
+
+die() { echo "pane-peek: $*" >&2; exit "${2:-2}"; }
+
+pane_from_tmux_field() { local f="$1"; echo "${f##*.}"; }
+
+# herdr-core terminals.rs id_shaped: t, 1-9, then 30 symbols (no vowels, no l)
+is_herdr_terminal() { [[ "$1" =~ ^t[1-9][0-9bcdfghjkmnpqrstvwxyz]*$ ]]; }
+
+pane_of_session() {
+  local sid="$1" t
+  t="$(jq -r '.hcTerminal // empty' "$FEED_DIR/$sid.json" 2>/dev/null || true)"
+  if [ -n "$t" ]; then echo "$t#$sid"; else echo "sess:$sid"; fi
+}
+
+# feeds outlive their session, so only a live session (in SESSIONS_DIR) counts
+session_of_terminal() {
+  local live hits
+  live="$(jq -r '.sessionId // empty' "$SESSIONS_DIR"/*.json 2>/dev/null || true)"
+  hits="$(jq -r --arg t "$1" 'select(.hcTerminal == $t) | .sessionId' "$FEED_DIR"/*.json 2>/dev/null |
+    grep -Fx -f <(printf '%s\n' "$live") | sort -u || true)"
+  [ "$(printf '%s' "$hits" | grep -c .)" -le 1 ] || die "several live sessions in herdr terminal $1: $(printf '%s\n' "$hits" | paste -sd, -)"
+  echo "$hits"
+}
+
+resolve() {
+  local t="$1" f hits n
+  if [[ "$t" == %* ]]; then echo "$t"; return; fi
+
+  if [[ "$t" =~ ^[0-9]+$ ]] && [ -f "$SESSIONS_DIR/$t.json" ]; then
+    f="$(jq -r '.tmux // empty' "$SESSIONS_DIR/$t.json")"
+    if [ -n "$f" ]; then pane_from_tmux_field "$f"; else pane_of_session "$(jq -r '.sessionId' "$SESSIONS_DIR/$t.json")"; fi
+    return
+  fi
+
+  hits="$( { tmux list-windows -a -F '#{window_id}'$'\t''#{session_name}:#{window_name}'$'\t''#{window_name}' 2>/dev/null || true; } |
+    awk -F'\t' -v t="$t" '$2 == t || $3 == t { print $1 }' | sort -u)"
+  if [ -n "$hits" ]; then
+    n="$(printf '%s\n' "$hits" | wc -l | tr -d ' ')"
+    [ "$n" -eq 1 ] || die "ambiguous window '$t': $(printf '%s\n' "$hits" | paste -sd, -)"
+    tmux list-panes -t "$hits" -F '#{pane_id} #{pane_title}' |
+      awk '$2 != "Sidebar" { print $1; exit }'
+    return
+  fi
+
+  hits="$(
+    for j in "$SESSIONS_DIR"/*.json; do
+      [ -f "$j" ] || continue
+      jq -r --arg p "$t" 'select(((.sessionId // "") | startswith($p)) or (.name == $p)) | "\(.sessionId) \(.tmux // "")"' "$j"
+    done | sort -u
+  )"
+  if [ -z "$hits" ] && is_herdr_terminal "$t"; then echo "$t"; return; fi
+  [ -n "$hits" ] || die "no match for '$t'"
+  n="$(printf '%s\n' "$hits" | wc -l | tr -d ' ')"
+  [ "$n" -eq 1 ] || die "ambiguous session prefix '$t': $(printf '%s\n' "$hits" | cut -d' ' -f1 | paste -sd, -)"
+  f="${hits#* }"
+  if [ -n "$f" ]; then pane_from_tmux_field "$f"; else pane_of_session "${hits%% *}"; fi
+}
+
+transcript_file() {
+  local sid="$1" f
+  for f in "$PROJECTS_DIR"/*/"$sid".jsonl; do
+    [ -f "$f" ] && { echo "$f"; return; }
+  done
+  die "no transcript for session $sid"
+}
+
+show_transcript() {
+  local sid="$1" n="$lines" f
+  [ "$n" -gt 0 ] || n=20
+  [ "$png" -eq 0 ] || die "session $sid has no tmux pane, --png needs a screen (desktop app: use desktop-drive)" 3
+  f="$(transcript_file "$sid")"
+  echo "pane-peek: transcript $f" >&2
+  jq -rR '
+    fromjson? | select(.type == "user" or .type == "assistant") | .message.role as $r | .message.content
+    | if type == "string" then "\($r): \(gsub("\n"; " | "))"
+      else .[] |
+        if .type == "text" then "\($r): \(.text | gsub("\n"; " | "))"
+        elif .type == "tool_use" then "tool \(.name): \(.input | tojson | .[0:160])"
+        elif .type == "tool_result" then
+          "result: \(.content | if type == "array" then map(.text // "") | join(" ") else . end | split("\n")[0] | .[0:200])"
+        else empty end
+      end' "$f" | tail -n "$n"
+}
+
+pane="$(resolve "$target")"
+known_sid=""
+if [[ "$pane" == *#* ]]; then known_sid="${pane#*#}"; pane="${pane%%#*}"; fi
+case "$pane" in
+  sess:*) show_transcript "${pane#sess:}"; exit 0 ;;
+esac
+if [ "$transcript" -eq 1 ] && is_herdr_terminal "$pane"; then
+  sid="$known_sid"
+  [ -n "$sid" ] || sid="$(session_of_terminal "$pane")"
+  [ -n "$sid" ] || die "no live session in herdr terminal $pane"
+  show_transcript "$sid"; exit 0
+fi
+if [ "$transcript" -eq 1 ]; then
+  sid="$(jq -r --arg p "$pane" 'select((.tmux // "") | endswith("." + $p)) | .sessionId' "$SESSIONS_DIR"/*.json 2>/dev/null | head -1 || true)"
+  [ -n "$sid" ] || die "no session record for pane $pane"
+  show_transcript "$sid"; exit 0
+fi
+[ -n "$pane" ] || die "no pane for '$target'"
+if is_herdr_terminal "$pane"; then
+  hc_rc=0; hc_err="$(hc get "$pane" 2>&1 >/dev/null)" || hc_rc=$?
+  [ "$hc_rc" -ne 3 ] || die "terminal $pane not found in herdr"
+  [ "$hc_rc" -eq 0 ] || die "hc get $pane failed (rc $hc_rc): $hc_err"
+  [ "$png" -eq 0 ] || die "--png needs a tmux pane in Ghostty, $pane is a herdr terminal" 3
+  echo "pane-peek: $pane" >&2
+  "$TERM_BIN" read "$pane" -n "$lines"
+  exit 0
+fi
+[ "$(tmux display-message -p -t "$pane" '#{pane_id}' 2>/dev/null)" = "$pane" ] || die "pane $pane not found in tmux"
+echo "pane-peek: $pane" >&2
+
+if [ "$png" -eq 0 ]; then
+  "$TERM_BIN" read "$pane" -n "$lines"
+  exit 0
+fi
+
+pane_win="$(tmux display-message -p -t "$pane" '#{window_id}')"
+tmux list-clients -F '#{?client_control_mode,,#{window_id}}' | grep -qx "$pane_win" ||
+  die "pane $pane is not on screen (window $pane_win is not current in an attached client)" 3
+
+ids="$(swift -e '
+import CoreGraphics
+let l = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as! [[String: Any]]
+for w in l where (w["kCGWindowOwnerName"] as? String) == "Ghostty" && (w["kCGWindowLayer"] as? Int) == 0 {
+  print(w["kCGWindowNumber"] ?? "")
+}')"
+[ -n "$ids" ] || die "no on-screen Ghostty window" 3
+[ "$(printf '%s\n' "$ids" | wc -l | tr -d ' ')" -eq 1 ] ||
+  die "several Ghostty windows on screen, cannot tell which shows $pane: $(printf '%s\n' "$ids" | paste -sd, -)" 3
+
+[ -n "$png_path" ] || png_path="${TMPDIR:-/tmp}/pane-peek-$(date +%s).png"
+screencapture -x -o -l "$ids" "$png_path"
+echo "$png_path"

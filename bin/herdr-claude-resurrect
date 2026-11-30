@@ -1,0 +1,102 @@
+#!/usr/bin/env bash
+# herdr-claude-resurrect hook        claude SessionStart/SessionEnd hook (JSON on stdin)
+# herdr-claude-resurrect resume-cmd  print the resume command for a recovered Herdr shell
+set -euo pipefail
+
+sessions_dir="${CLAUDE_SESSIONS_DIR:-$HOME/.claude/sessions}"
+
+in_herdr() { [ -n "${HC_TERMINAL_ID:-}" ] && [ -z "${TMUX:-}" ]; }
+
+claude_pid() {
+  local pid="$1" ppid args
+  while [ -n "$pid" ] && [ "$pid" -gt 1 ]; do
+    read -r ppid args < <(ps -o ppid=,args= -p "$pid" 2>/dev/null) || return 1
+    case "${args%% *}" in */claude | claude) echo "$pid"; return 0 ;; esac
+    pid="$ppid"
+  done
+  return 1
+}
+
+gateway_model_of_args() {
+  awk '{ for (i = 1; i < NF; i++) if ($i == "--model") { print $(i + 1); exit }
+         for (i = 1; i <= NF; i++) if ($i ~ /^--model=/) { sub(/^--model=/, "", $i); print $i; exit } }' <<<"$1" |
+    grep '^@cf/' || true
+}
+
+hook() {
+  in_herdr || return 0
+  local input event sid reason pid model=""
+  input="$(cat)"
+  event="$(jq -r '.hook_event_name // empty' <<<"$input")"
+  sid="$(jq -r '.session_id // empty' <<<"$input")"
+  reason="$(jq -r '.reason // empty' <<<"$input")"
+  case "$event" in
+    SessionStart)
+      [ -n "$sid" ] || return 0
+      if pid="$(claude_pid "$PPID")"; then
+        model="$(gateway_model_of_args "$(ps -o args= -p "$pid" 2>/dev/null)")"
+      fi
+      hc label "$HC_TERMINAL_ID" "claude.sid=$sid" "claude.model=$model" >/dev/null
+      ;;
+    SessionEnd)
+      # SIGTERM/SIGHUP at logout or core loss => reason "other"; only a user exit drops the label
+      case "$reason" in prompt_input_exit | logout) ;; *) return 0 ;; esac
+      hc label "$HC_TERMINAL_ID" claude.sid= claude.model= >/dev/null
+      ;;
+  esac
+}
+
+sid_live() {
+  local entries
+  entries="$(awk 1 "$sessions_dir"/*.json 2>/dev/null |
+    jq -rR --arg sid "$1" 'fromjson? | select(.sessionId == $sid) | [.pid, .procStart] | @tsv')" || true
+  [ -n "$entries" ] || return 1
+  awk -F'\t' '
+    NR == FNR { n = split($0, f, " "); s = f[2]; for (i = 3; i <= n; i++) s = s " " f[i]; alive[f[1]] = s; next }
+    { want = $2; gsub(/ +/, " ", want); sub(/^ /, "", want) }
+    ($1 in alive) && alive[$1] == want { found = 1 }
+    END { exit !found }
+  ' <(TZ=UTC LC_ALL=C ps -Ao pid=,lstart=) <(printf '%s\n' "$entries")
+}
+
+resume_cmd() {
+  local shell_pid="$1" t rc=0 err sid model
+  in_herdr || return 0
+  source "$(dirname "$(readlink -f "$0")")/lib/log.sh"
+  err="$(mktemp)"
+  t="$(hc get "$HC_TERMINAL_ID" --json 2>"$err")" || rc=$?
+  err="$(cat "$err"; rm -f "$err")"
+  if [ "$rc" -ne 0 ]; then
+    log "$HC_TERMINAL_ID shell=$shell_pid: hc get failed rc=$rc: $err"
+    echo "herdr-claude-resurrect: hc get $HC_TERMINAL_ID failed (rc=$rc), claude not resumed: $err" >&2
+    return 0
+  fi
+  if ! jq -e --argjson pid "$shell_pid" '.pid == $pid and (.argv | length == 2 and .[1] == "-l")' <<<"$t" >/dev/null; then
+    log "$HC_TERMINAL_ID shell=$shell_pid: not a recovery shell: $(jq -c '{pid, argv}' <<<"$t" 2>/dev/null)"
+    return 0
+  fi
+  sid="$(jq -r '.labels["claude.sid"] // empty' <<<"$t")"
+  if ! [[ "$sid" =~ ^[0-9A-Fa-f-]+$ ]]; then
+    log "$HC_TERMINAL_ID shell=$shell_pid: no claude.sid label: $(jq -c '.labels // {}' <<<"$t" 2>/dev/null)"
+    return 0
+  fi
+  model="$(jq -r '.labels["claude.model"] // empty' <<<"$t")"
+  hc label "$HC_TERMINAL_ID" claude.sid= claude.model= >/dev/null
+  if sid_live "$sid"; then
+    log "$HC_TERMINAL_ID shell=$shell_pid: sid $sid live elsewhere, not resumed"
+    echo "herdr-claude-resurrect: claude $sid already runs elsewhere, not resumed here" >&2
+    return 0
+  fi
+  if [ -n "$model" ]; then
+    printf 'QLAUDE_MODEL=%q qlaude --resume %q\n' "$model" "$sid"
+  else
+    printf 'claude --resume %q\n' "$sid"
+  fi
+  log "$HC_TERMINAL_ID shell=$shell_pid: resume $sid model=$model"
+}
+
+case "${1:-}" in
+  hook) hook ;;
+  resume-cmd) resume_cmd "${2:-$PPID}" ;;
+  *) echo "usage: herdr-claude-resurrect hook | resume-cmd [shell pid]" >&2; exit 2 ;;
+esac

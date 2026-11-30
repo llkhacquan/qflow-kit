@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+# `tmux` on PATH under tmux-isolated: refuses calls aimed at the live server.
+set -uo pipefail
+
+canon_dir() {
+  local p=$1 rest=''
+  until [ -d "$p" ]; do
+    rest=/${p##*/}$rest
+    case $p in */*) p=${p%/*} p=${p:-/} ;; *) p=. ;; esac
+  done
+  dir=$(cd -P "$p" && pwd) dir=${dir%/}$rest
+}
+
+sock='' label='' conf='' i=1
+while [ "$i" -le $# ]; do
+  a=${!i}
+  case $a in --|-) break ;; -*) ;; *) break ;; esac
+  j=1
+  while [ "$j" -lt ${#a} ]; do
+    f=${a:j:1} j=$((j + 1))
+    case $f in
+      S|L|c|f|T)
+        if [ "$j" -lt ${#a} ]; then v=${a:j}; else i=$((i + 1)); v=${!i-}; fi
+        j=${#a}
+        case $f in S) sock=$v ;; L) label=$v ;; f) conf=$v ;; esac ;;
+    esac
+  done
+  i=$((i + 1))
+done
+
+if [ -z "$sock" ]; then
+  if [ -n "$label" ]; then sock=${TMUX_TMPDIR:-/tmp}/tmux-$UID/$label
+  elif [ -n "${TMUX:-}" ]; then sock=${TMUX%%,*}
+  else sock=${TMUX_TMPDIR:-/tmp}/tmux-$UID/default
+  fi
+fi
+case $sock in */*) ;; *) sock=./$sock ;; esac
+canon_dir "${sock%/*}"
+sock=$dir/${sock##*/}
+
+# macOS APFS is case-insensitive: TMUX-501 opens the live tmux-501
+shopt -s nocasematch
+if [[ $dir == "$QFLOW_TMUX_LIVE_DIR" || $sock == "$QFLOW_TMUX_LIVE_SOCKET" ]]; then
+  printf 'refused: tmux %s (socket %s)\n' "$*" "$sock" | tee -a "$QFLOW_TMUX_GUARD_LOG" >&2
+  exit 97
+fi
+# a server started from ~/.tmux.conf runs resurrect/continuum: restores real sessions, overwrites the real save
+[ -n "$conf" ] || set -- -f /dev/null "$@"
+exec "$QFLOW_TMUX_REAL" "$@"

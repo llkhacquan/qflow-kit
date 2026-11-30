@@ -1,0 +1,13 @@
+sequenceDiagram
+  participant CL as claude (sid A)
+  participant WT as wt sleep
+  participant SL as qflow sleep
+  participant SRC as cond source (timer, gh, input line)
+  CL->>WT: wt sleep --gh PR-1054 --prompt P
+  WT->>CL: SIGTERM x3, transcript flushed
+  WT->>SL: term respawn / tmux respawn-pane
+  SL->>SL: write sleep/A.json, register as peer, draw screen
+  SL->>SRC: wait (no claude process alive)
+  SRC-->>SL: review by bot
+  SL->>SL: event to wake file, unregister, remove sleep/A.json, wake.md to woke.md
+  SL->>CL: exec claude --resume A "[wake] gh review, read woke.md. Own note: P"

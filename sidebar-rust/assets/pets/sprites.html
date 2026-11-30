@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pet sprites</title>
+<style>
+body { margin: 0; padding: 16px; background: #1e1e2e; color: #cdd6f4; font: 14px/1.5 system-ui, sans-serif; }
+.row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+canvas { background: #313244; image-rendering: pixelated; }
+</style>
+</head>
+<body>
+<p>Source for the Cat ask/sleep, Fox and Ghost pets: frames from <code>src/</code> (public domain and CC0, credits in <code>src/CREDITS.md</code>) with the <code>?</code> and z marks drawn in. <code>export-pets sprites.html</code> writes the PNGs; this view shows every exported frame.</p>
+<div id="out"></div>
+<script>
+const LOOP_ASK = 16, LOOP_SLEEP = 24;
+const SLEEP_W = 0.62, SLEEP_H = 0.52;
+const seq = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+// trace of Cornelis Visscher, "The Large Cat" (1657, public domain), on a 600 px wide copy
+const LOAF = [[75,398],[60,345],[58,285],[75,222],[108,165],[160,122],[222,100],[280,95],[332,104],[378,126],[408,150],[428,140],[440,128],[452,124],[468,146],[500,150],[528,132],[562,112],[566,150],[560,190],[566,232],[556,278],[546,300],[525,316],[500,330],[490,362],[474,398],[492,408],[488,430],[440,432],[420,412],[380,404]];
+const LOAF_SHARP = new Set([13, 14, 17]);
+const GLYPH = {
+  "?": [".###.", "#...#", "...#.", "..#..", ".....", "..#.."],
+  z: ["#####", "...#.", "..#..", ".#...", "#####"],
+};
+const PIXEL = {
+  fox: {
+    run: seq(8, (i) => `src/fox-run/f-${i}.png`), rest: seq(9, (i) => `src/fox-idle/f-${i}.png`),
+    // source art is 6 px cells; eyes and chest row in cell units of fox-idle f-0
+    sleep: { frame: 0, cell: 6, eyes: [[14, 7], [14, 8], [16, 7], [16, 8]], chest: 12 },
+  },
+  ghost: { run: seq(6, (i) => `src/ghost-px/f-${i}.png`), rest: seq(6, (i) => `src/ghost-px/f-${i}.png`) },
+};
+const load = (src) => new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => no(src); im.src = src; });
+const canvas = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
+
+function bbox(ims) {
+  let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
+  for (const im of ims) {
+    const c = canvas(im.width, im.height), x = c.getContext("2d");
+    x.drawImage(im, 0, 0);
+    const d = x.getImageData(0, 0, c.width, c.height).data;
+    for (let k = 0; k < c.width * c.height; k++) {
+      if (d[4 * k + 3] < 32) continue;
+      const px = k % c.width, py = (k - px) / c.width;
+      x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py);
+    }
+  }
+  return { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 };
+}
+function sleeper(im, src) {
+  const c = canvas(im.width, im.height), x = c.getContext("2d");
+  x.drawImage(im, 0, 0);
+  for (const [ex, ey] of src.eyes) {
+    const [r, g, b, a] = x.getImageData((ex - 1) * src.cell, ey * src.cell, 1, 1).data;
+    x.fillStyle = `rgba(${r},${g},${b},${a / 255})`;
+    x.fillRect(ex * src.cell, ey * src.cell, src.cell, src.cell);
+  }
+  const split = src.chest * src.cell;
+  return (t) => {
+    const s = Math.round(1 - Math.cos(t * 2 * Math.PI)), f = canvas(c.width, c.height), y = f.getContext("2d");
+    y.imageSmoothingEnabled = false;
+    y.drawImage(c, 0, split, c.width, c.height - split, 0, split, c.width, c.height - split);
+    y.drawImage(c, 0, 0, c.width, split, 0, -s, c.width, split);
+    y.drawImage(c, 0, split - 1, c.width, 1, 0, split - 1 - s, c.width, s + 1);
+    return f;
+  };
+}
+function glyph(x, ch, gx, gy, u, alpha) {
+  x.globalAlpha = alpha; x.fillStyle = "#fff";
+  GLYPH[ch].forEach((row, r) => [...row].forEach((v, c) => v === "#" && x.fillRect(gx + c * u, gy + r * u, u, u)));
+  x.globalAlpha = 1;
+}
+function text(x, ch, px, gx, gy, alpha) {
+  x.globalAlpha = alpha; x.fillStyle = "#fff";
+  x.font = `700 ${px}px Menlo, ui-monospace, monospace`; x.fillText(ch, gx, gy);
+  x.globalAlpha = 1;
+}
+// t in [0,1): three z's rise from the head and fade at the top, a third of a cycle apart
+function zs(t, fn) {
+  for (let k = 0; k < 3; k++) {
+    const a = (t + k / 3) % 1;
+    fn(a, a < 0.8 ? 1 : (1 - a) / 0.2);
+  }
+}
+
+async function pixelSpecies(name, src) {
+  const run = await Promise.all(src.run.map(load)), rest = await Promise.all(src.rest.map(load));
+  const br = bbox(run), bs = bbox(rest);
+  const cw = Math.max(br.w, bs.w), ch = Math.max(br.h, bs.h);
+  const u = Math.max(1, Math.round(ch / 16));
+  const W = cw + 8 * u, H = ch + 3 * u;
+  const out = {};
+  const frame = (im, b, x0) => { const c = canvas(W, H), x = c.getContext("2d"); x.imageSmoothingEnabled = false; x.drawImage(im, b.x, b.y, b.w, b.h, x0, H - b.h, b.w, b.h); return [c, x]; };
+  run.forEach((im, i) => { out[`${name}/run-${i}`] = frame(im, br, Math.round((W - br.w) / 2))[0]; });
+  for (let i = 0; i < LOOP_ASK; i++) {
+    const [c, x] = frame(rest[Math.floor(i / LOOP_ASK * rest.length)], bs, 0);
+    const bob = Math.floor(i / 4) % 2 ? u : 0;
+    glyph(x, "?", W - 6 * u, bob, u, 1);
+    out[`${name}/ask-${i}`] = c;
+  }
+  const breathe = src.sleep && sleeper(rest[src.sleep.frame], src.sleep);
+  for (let i = 0; i < LOOP_SLEEP; i++) {
+    const im = breathe ? breathe(i / LOOP_SLEEP) : rest[Math.floor(i / LOOP_SLEEP * rest.length)];
+    const [c, x] = frame(im, bs, 0);
+    zs(i / LOOP_SLEEP, (a, alpha) => {
+      const s = a < 0.4 ? 0.5 : 1, gu = Math.max(1, Math.round(u * s));
+      glyph(x, "z", Math.round((cw - u + a * 6 * u) / u) * u, Math.round((H * 0.45 - a * H * 0.45) / u) * u, gu, alpha);
+    });
+    out[`${name}/sleep-${i}`] = c;
+  }
+  return out;
+}
+
+function loaf(x, w, h, breathe) {
+  const xs = LOAF.map((p) => p[0]), ys = LOAF.map((p) => p[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const sx = w / (x1 - x0), sy = h / (y1 - y0);
+  const P = LOAF.map(([px, py]) => [(px - x0) * sx, h - (y1 - py) * sy * breathe]);
+  const mid = (a, b) => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+  x.beginPath(); x.moveTo(...mid(P[0], P[1]));
+  for (let i = 1; i <= P.length; i++) {
+    const p = P[i % P.length], n = P[(i + 1) % P.length];
+    if (LOAF_SHARP.has(i % P.length)) { x.lineTo(...p); x.lineTo(...mid(p, n)); } else x.quadraticCurveTo(...p, ...mid(p, n));
+  }
+  x.closePath(); x.fillStyle = "#fff"; x.fill();
+}
+
+// same 256x144 box as the Muybridge run, so the card text column does not move between states
+async function cat() {
+  const W = 256, H = 144, sit = await load("src/cat-sit.svg"), out = {};
+  for (let i = 0; i < LOOP_ASK; i++) {
+    const c = canvas(W, H), x = c.getContext("2d"), sw = H * sit.width / sit.height;
+    x.drawImage(sit, 40, 0, sw, H);
+    const s = Math.sin(i / LOOP_ASK * 4 * Math.PI);
+    text(x, "?", H * 0.4, 40 + sw * 0.86, H * (0.36 - 0.05 * s), 0.55 + 0.45 * Math.abs(s));
+    out[`cat/ask-${i}`] = c;
+  }
+  for (let i = 0; i < LOOP_SLEEP; i++) {
+    const t = i / LOOP_SLEEP, c = canvas(W, H), x = c.getContext("2d");
+    x.save(); x.translate(W * 0.08, H * (1 - SLEEP_H)); loaf(x, W * SLEEP_W, H * SLEEP_H, 1 + 0.03 * Math.sin(t * 2 * Math.PI)); x.restore();
+    zs(t, (a, alpha) => text(x, "z", H * (0.14 + 0.16 * a), W * (0.08 + SLEEP_W + 0.12 * a), H * (0.62 - 0.45 * a), alpha));
+    out[`cat/sleep-${i}`] = c;
+  }
+  return out;
+}
+
+(async () => {
+  const parts = await Promise.all([cat(), ...Object.entries(PIXEL).map(([n, s]) => pixelSpecies(n, s))]);
+  const all = Object.assign({}, ...parts);
+  if (location.search.includes("export")) {
+    const json = {};
+    for (const [k, c] of Object.entries(all)) json[k] = c.toDataURL("image/png");
+    const pre = document.createElement("pre"); pre.id = "export"; pre.textContent = JSON.stringify(json);
+    document.body.appendChild(pre);
+    return;
+  }
+  const out = document.getElementById("out");
+  let row, last;
+  for (const [k, c] of Object.entries(all)) {
+    const group = k.replace(/-\d+$/, "");
+    if (group !== last) { last = group; const h = document.createElement("h3"); h.textContent = group; out.append(h); row = document.createElement("div"); row.className = "row"; out.append(row); }
+    c.style.height = "72px"; row.append(c);
+  }
+})();
+</script>
+</body>
+</html>

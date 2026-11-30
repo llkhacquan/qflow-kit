@@ -1,0 +1,193 @@
+{
+  "id": "root",
+  "type": "row",
+  "titlebar": "none",
+  "traffic_lights": [
+    12,
+    10
+  ],
+  "background": "canvas",
+  "window_blur": true,
+  "terminal_opacity": 0,
+  "colors": {
+    "canvas": "#131518cc",
+    "chrome": "#10111440",
+    "background": "#17191d00"
+  },
+  "terminal_padding": [
+    14,
+    12
+  ],
+  "divider": {
+    "width": 1,
+    "color": "border"
+  },
+  "children": [
+    {
+      "id": "sidebar",
+      "type": "column",
+      "size": {
+        "px": 268
+      },
+      "min": 44,
+      "max": 480,
+      "resizable": false,
+      "children": [
+        {
+          "id": "brand",
+          "type": "block",
+          "size": {
+            "px": 30
+          },
+          "window_drag": true,
+          "content": {
+            "mod": "qdrag"
+          }
+        },
+        {
+          "id": "qsidebar",
+          "type": "block",
+          "content": {
+            "mod": "qsidebar"
+          }
+        },
+        {
+          "id": "sidebar-footer",
+          "type": "block",
+          "size": {
+            "px": 69
+          },
+          "content": {
+            "mod": "qfooter"
+          }
+        }
+      ]
+    },
+    {
+      "id": "work",
+      "type": "column",
+      "resizable": false,
+      "children": [
+        {
+          "id": "tabs",
+          "type": "block",
+          "size": {
+            "px": 42
+          },
+          "window_drag": true,
+          "content": {
+            "mod": "tabs"
+          },
+          "hidden": true
+        },
+        {
+          "id": "work-body",
+          "type": "row",
+          "padding": 8,
+          "gap": 8,
+          "children": [
+            {
+              "id": "main",
+              "type": "block",
+              "content": {
+                "tab": "active",
+                "pane": {
+                  "gap": 8,
+                  "radius": 10,
+                  "background": "background",
+                  "lone": true,
+                  "border": {
+                    "width": 1,
+                    "color": "border"
+                  },
+                  "focus": {
+                    "width": 1,
+                    "color": "accent"
+                  },
+                  "header": {
+                    "content": {
+                      "mod": "qheader"
+                    },
+                    "height": 60,
+                    "position": "top",
+                    "reveal": "always"
+                  }
+                }
+              }
+            },
+            {
+              "id": "panel",
+              "type": "column",
+              "hidden": true,
+              "size": {
+                "px": 368
+              },
+              "min": 280,
+              "max": 900,
+              "children": [
+                {
+                  "id": "panel-tabs",
+                  "type": "block",
+                  "size": {
+                    "px": 32
+                  },
+                  "content": {
+                    "mod": "qpanel"
+                  }
+                },
+                {
+                  "id": "panel-body",
+                  "type": "stack",
+                  "active": "qboard",
+                  "children": [
+                    {
+                      "id": "qboard",
+                      "type": "block",
+                      "content": {
+                        "mod": "qboard"
+                      }
+                    },
+                    {
+                      "id": "files",
+                      "type": "block",
+                      "content": {
+                        "mod": "files"
+                      }
+                    },
+                    {
+                      "id": "changes",
+                      "type": "block",
+                      "content": {
+                        "mod": "changes"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "prefix-hint",
+          "type": "block",
+          "size": {
+            "px": 28
+          },
+          "content": {
+            "mod": "qprefix"
+          }
+        },
+        {
+          "id": "status",
+          "type": "block",
+          "size": {
+            "px": 28
+          },
+          "content": {
+            "mod": "qstatus"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 400" width="480" height="400" role="img" aria-labelledby="t d">
+  <title id="t">qflow role lead takes a group only when the group has no live leader</title>
+  <desc id="d">qflow role lead reads the group file and its rev, then checks the current leader. No leader, a dead leader, or --force means the caller writes itself as leader with one compare-and-rename under flock; if the rev moved meanwhile, it exits 4 and nothing is written. A live leader means the command fails, names that leader, and prints the --force command. A handoff by wt here that is less than 60 seconds old also blocks the take, so nobody steals the group while the new session boots.</desc>
+  <style>
+    .box { fill: #f4f6fa; stroke: #4a5568; stroke-width: 1.2; }
+    .hot { fill: #e8f0fe; stroke: #2b6cb0; stroke-width: 1.6; }
+    .bad { fill: #fdf0ec; stroke: #b0452b; stroke-width: 1.4; }
+    .name { font: 600 13px -apple-system, Segoe UI, sans-serif; fill: #1a202c; }
+    .sub { font: 11px -apple-system, Segoe UI, sans-serif; fill: #4a5568; }
+    .edge { stroke: #4a5568; stroke-width: 1.2; fill: none; }
+    .lbl { font: 11px ui-monospace, Menlo, monospace; fill: #2d3748; }
+    .head { fill: #4a5568; }
+    @media (prefers-color-scheme: dark) {
+      .box { fill: #1f2630; stroke: #a0aec0; }
+      .hot { fill: #1c2b44; stroke: #63b3ed; }
+      .bad { fill: #3a2320; stroke: #f0896b; }
+      .name { fill: #edf2f7; }
+      .sub { fill: #a0aec0; }
+      .edge { stroke: #a0aec0; }
+      .lbl { fill: #e2e8f0; }
+      .head { fill: #a0aec0; }
+    }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" class="head"/>
+    </marker>
+  </defs>
+
+  <rect class="box" x="140" y="16" width="200" height="50" rx="6"/>
+  <text class="name" x="240" y="37" text-anchor="middle">qflow role lead acme</text>
+  <text class="sub" x="240" y="54" text-anchor="middle">sid = $CLAUDE_CODE_SESSION_ID</text>
+
+  <line class="edge" x1="240" y1="66" x2="240" y2="98" marker-end="url(#a)"/>
+
+  <rect class="box" x="140" y="100" width="200" height="50" rx="6"/>
+  <text class="name" x="240" y="121" text-anchor="middle">read group file</text>
+  <text class="sub" x="240" y="138" text-anchor="middle">groups/acme.json, rev R</text>
+
+  <line class="edge" x1="240" y1="150" x2="240" y2="182" marker-end="url(#a)"/>
+
+  <rect class="box" x="140" y="184" width="200" height="50" rx="6"/>
+  <text class="name" x="240" y="205" text-anchor="middle">current leader live?</text>
+  <text class="sub" x="240" y="222" text-anchor="middle">pid alive, or handoff &lt; 60 s</text>
+
+  <path class="edge" d="M180,234 L100,290" marker-end="url(#a)"/>
+  <text class="lbl" x="44" y="262">no / --force</text>
+  <path class="edge" d="M300,234 L380,290" marker-end="url(#a)"/>
+  <text class="lbl" x="352" y="262">yes</text>
+
+  <rect class="hot" x="16" y="292" width="200" height="62" rx="6"/>
+  <text class="name" x="116" y="313" text-anchor="middle">CAS write, rev R+1</text>
+  <text class="sub" x="116" y="330" text-anchor="middle">groups/acme.json leader_sid</text>
+  <text class="sub" x="116" y="345" text-anchor="middle">members/me.json role=leader</text>
+
+  <rect class="bad" x="264" y="292" width="200" height="62" rx="6"/>
+  <text class="name" x="364" y="313" text-anchor="middle">fail, exit 1</text>
+  <text class="sub" x="364" y="330" text-anchor="middle">"acme led by acme-f8"</text>
+  <text class="sub" x="364" y="345" text-anchor="middle">prints the --force command</text>
+
+  <text class="sub" x="240" y="384" text-anchor="middle">rev moved since read =&gt; exit 4, retry; flock held only for compare + rename</text>
+</svg>

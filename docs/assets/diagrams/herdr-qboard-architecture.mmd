@@ -1,0 +1,22 @@
+flowchart LR
+  subgraph CC[Claude session]
+    T[qboard mod<br/>tools, parser, save]
+    P[Claude pane<br/>tmux / desktop]
+  end
+  J[(board JSON<br/>qboard/sid.json)]
+  I[(inbox<br/>qboard/sid.inbox.jsonl)]
+  F[(sidebar feeds<br/>hcTerminal per sid)]
+  subgraph HD[Herdr app]
+    S[qsidebar<br/>always shown]
+    H[qboard mod<br/>panel in right stack]
+  end
+  Q[qflow qboard send<br/>append one line]
+  T -- writes --> J
+  T -- auto: not in Herdr --> P
+  J -- watchFolder --> H
+  J -- new open id --> S
+  S -- layout.show panel --> H
+  F -- join sid to terminal --> H
+  H -- press: exec --> Q
+  Q -- O_APPEND --> I
+  I -- poll 2 s --> T

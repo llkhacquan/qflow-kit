@@ -1,0 +1,4 @@
+{
+  "description": "sidebar-feed hooks module",
+  "modules": ["./register.tsx"]
+}

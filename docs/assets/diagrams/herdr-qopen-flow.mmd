@@ -1,0 +1,10 @@
+flowchart TD
+  A["prefix u<br/>qprefix runs mod.open qopen"] --> B["qopen popup<br/>reads focused() terminal tN"]
+  B -->|"exec: fzf-url-copy.sh --herdr tN rows"| C{"hc get tN<br/>foreground is a claude?"}
+  C -->|"yes: sessions/pid.json => transcript"| D["scan transcript + qboard pins<br/>same scorecard as tmux"]
+  C -->|"no"| E["hc read tN<br/>scan scrollback"]
+  D --> F["rows TSV on stdout"]
+  E --> F
+  F --> G["native list, filter at the bottom:<br/>best rows and pins nearest the input,<br/>markdown preview (preview mode, FZF_URL_PREVIEW_MD=1)"]
+  G -->|"enter / ctrl-o / ctrl-y"| H["popup closes<br/>exec: --herdr tN open key kind target"]
+  H --> I["browser, Zed, Linear, slackd tab,<br/>or pbcopy + toast"]

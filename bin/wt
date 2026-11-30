@@ -1,0 +1,1442 @@
+#!/usr/bin/env bash
+# wt — git worktree + tmux workspace manager
+set -euo pipefail
+
+BRANCH_PREFIX="${WT_BRANCH_PREFIX:-$(git config user.name 2>/dev/null || echo 'wt')}"
+
+die() { echo "Error: $*" >&2; exit 1; }
+
+# Resolved on demand, never at load: __respawn and __claude-pid run from the
+# tmux server's cwd, which is no repo, and dying there would leave a pane dead.
+GIT_ROOT=""
+require_git_root() {
+  [ -n "$GIT_ROOT" ] && return 0
+  GIT_ROOT=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null | sed 's|/\.git$||') \
+    || die "not in a git repository"
+  [ -n "$GIT_ROOT" ] || die "not in a git repository"
+}
+
+# kebab-case, no dots/slashes, max 30 chars. slash breaks worktree path nesting
+# + rm auto-detect (strips at first slash) + cache path symmetry. All-digit names
+# are out because tmux resolves an all-digit target as a window *index*, so
+# `kill-window -t 42` would kill whatever sits at index 42.
+validate_name() {
+  [[ "$1" =~ ^[a-z0-9][a-z0-9-]{0,29}$ ]] \
+    || die "invalid name '$1': kebab-case only (a-z 0-9 -), no dots/slashes, max 30 chars"
+  [[ "$1" =~ ^[0-9]+$ ]] && die "invalid name '$1': cannot be all digits (tmux reads it as a window index)"
+  return 0
+}
+
+stash_drop_sha() {
+  local n
+  n=$(git stash list --format='%H' | grep -n -x -F "$1" | head -1 | cut -d: -f1 || true)
+  [ -n "$n" ] && git stash drop "stash@{$((n - 1))}" >/dev/null
+  return 0
+}
+
+# Echo the window_id of the window named exactly $1, empty if none.
+# Never pass a name straight to -t: tmux tries it as an index first.
+window_id_by_name() {
+  tmux list-windows -a -F '#{window_name} #{window_id}' \
+    | awk -v n="$1" '$1 == n {print $2; exit}'
+}
+
+# two repos can each have a worktree named $1 => also require a pane inside $2
+window_of_worktree() {
+  local name="$1" wt="$2" real wid tag wname p
+  real=$(cd "$wt" 2>/dev/null && pwd -P) || real="$wt"
+  for pass in tag name; do
+    while read -r wid tag wname; do
+      if [ "$pass" = tag ]; then [ "$tag" = "$name" ] || continue; else [ "$wname" = "$name" ] || continue; fi
+      while IFS= read -r p; do
+        case "$p/" in "$wt/"* | "$real/"*) echo "$wid"; return 0 ;; esac
+      done < <(tmux list-panes -t "$wid" -F '#{pane_current_path}' 2>/dev/null)
+    done < <(tmux list-windows -a -F '#{window_id} #{@wt_name}'$'\t''#{window_name}' | tr '\t' ' ')
+  done
+  return 1
+}
+
+# tmux inside Herdr inherits HC_TERMINAL_ID, so $TMUX wins (same rule as `term backend`)
+in_herdr() { [ -z "${TMUX:-}" ] && [ -n "${HC_TERMINAL_ID:-}" ]; }
+
+self_pane() {
+  if in_herdr; then echo "$HC_TERMINAL_ID"; else echo "${TMUX:+${TMUX_PANE:-}}"; fi
+}
+
+term_bin() { echo "$(dirname "$(readlink -f "$0")")/term"; }
+
+# Resolve the claude session running in the CURRENT tmux window.
+# Echoes "<sessionId>\t<cwd>" from the claude session registry, whose `tmux`
+# field ends in ".%<pane>". Live pids only (a reused pane can keep a SIGKILLed
+# claude's file); this pane's own session first, then the window's newest.
+# Returns 1 if not in tmux / no match / no jq.
+detect_window_session() {
+  command -v jq >/dev/null 2>&1 || return 1
+  if in_herdr; then
+    local hpid hsid; hpid=$(claude_pid_in_pane "$HC_TERMINAL_ID") || return 1
+    [ -n "$hpid" ] || return 1
+    hsid=$(session_field_of_pid "$hpid" sessionId) || return 1
+    printf '%s\t%s\n' "$hsid" "$(session_field_of_pid "$hpid" cwd)"
+    return 0
+  fi
+  [ -n "${TMUX:-}" ] || return 1
+  local panes; panes=$(tmux list-panes -t "${TMUX_PANE:-}" -F '#{pane_id}' 2>/dev/null) || return 1
+  local pid sid cwd
+  while IFS=$'\t' read -r pid sid cwd; do
+    kill -0 "$pid" 2>/dev/null || continue
+    printf '%s\t%s\n' "$sid" "$cwd"
+    return 0
+  done < <(jq -rs --arg panes "$panes" --arg own "${TMUX_PANE:-}" '
+    ($panes | split("\n")) as $p
+    | map((.tmux // "" | split(".") | last) as $x | select($p | any(. == $x))
+          | . + {own: ($x == $own)})
+    | sort_by(.own, .startedAt) | reverse[] | [.pid, .sessionId, .cwd] | @tsv
+  ' "$HOME"/.claude/sessions/*.json 2>/dev/null)
+  return 1
+}
+
+# Echo the pid of the claude process running in pane $1, empty if none.
+# claude is either the pane process itself (a pane respawned by `wt here` runs it
+# with no shell) or a descendant of the pane's shell — so walk the whole subtree
+# and take the shallowest match.
+claude_pid_in_pane() {
+  local pane_pid
+  if [[ "$1" == %* ]]; then
+    pane_pid=$(tmux display -p -t "$1" '#{pane_pid}' 2>/dev/null) || return 1
+  else
+    pane_pid=$(hc get "$1" 2>/dev/null | jq -er .pid) || return 1
+  fi
+  ps -eo pid=,ppid=,comm= | awk -v root="$pane_pid" '
+    { ppid[$1] = $2; comm[$1] = $3; pids[++n] = $1 }
+    END {
+      best = 0; bestd = 99
+      for (i = 1; i <= n; i++) {
+        p = pids[i]
+        if (comm[p] !~ /(^|\/)claude$/) continue
+        d = 0; q = p
+        while (q != "" && q != 0 && d < 12) {
+          if (q == root) { if (d < bestd) { bestd = d; best = p }; break }
+          q = ppid[q]; d++
+        }
+      }
+      if (best) print best
+    }'
+}
+
+# Echo "<field>" of claude pid $1's registry file, empty/1 if absent.
+session_field_of_pid() {
+  local f="$HOME/.claude/sessions/$1.json"
+  [ -f "$f" ] || return 1
+  command -v jq >/dev/null 2>&1 || return 1
+  jq -er --arg k "$2" '.[$k] // empty' "$f" 2>/dev/null
+}
+
+gateway_model_of_args() {
+  awk '{ for (i = 1; i < NF; i++) if ($i == "--model") { print $(i + 1); exit }
+         for (i = 1; i <= NF; i++) if ($i ~ /^--model=/) { sub(/^--model=/, "", $i); print $i; exit } }' <<<"$1" |
+    grep '^@cf/' || true
+}
+
+backend_cmd_of_pid() {
+  local args="" model
+  [ -n "${1:-}" ] && args=$(ps -o args= -p "$1" 2>/dev/null) || args=""
+  model=$(gateway_model_of_args "$args")
+  if [ -n "$model" ]; then
+    printf 'QLAUDE_MODEL=%q qlaude\n' "$model"
+  else
+    echo claude
+  fi
+}
+
+backend_cmd_of_flag() {
+  case "$1" in
+    claude|qlaude) echo "$1" ;;
+    *) die "-b takes claude or qlaude, got: $1" ;;
+  esac
+}
+
+# the model picks the backend: qlaude forces a 1M context cap that a claude
+# model does not have
+with_model() {
+  case "$1" in
+    @cf/*) printf 'QLAUDE_MODEL=%q qlaude\n' "$1" ;;
+    *) printf 'claude --model %q\n' "$1" ;;
+  esac
+}
+
+other_backend() {
+  case "$1" in
+    *qlaude) echo claude ;;
+    *) echo qlaude ;;
+  esac
+}
+
+# Replace the current pane's process with shell-command $1, stopping the claude
+# in it gracefully first. $2 = claude pid (resolved by the caller, so the pid
+# whose session id was read is the pid we kill), $3 = cwd to respawn in,
+# $4 = herdr terminal id when the caller runs outside it (e.g. launchd).
+# The sequence has to run on the tmux server (run-shell -b) because this script
+# is a child of the claude it kills.
+respawn_pane() {
+  local inner="$1" pid="${2:-}" cwd="${3:-$PWD}" term="${4:-}"
+  if [ -n "$term" ] || in_herdr; then
+    term=${term:-$HC_TERMINAL_ID}
+    [ -n "$pid" ] || pid=$(claude_pid_in_pane "$term" || true)
+    local before=""
+    [ -z "$pid" ] || before=$(printf '%q __stop %q' "$(readlink -f "$0")" "$pid")
+    log "respawn herdr: terminal=$term pid=${pid:-none} cwd=$cwd cmd=$inner"
+    "$(term_bin)" respawn "$term" --cwd "$cwd" --before "$before" "$inner" >/dev/null
+    return
+  fi
+  [ -z "${TMUX:-}" ] && die "requires tmux or herdr"
+  local pane="${TMUX_PANE:-}"
+  [ -z "$pane" ] && die "TMUX_PANE unset — cannot target correct pane"
+  [ -n "$pid" ] || pid=$(claude_pid_in_pane "$pane" || true)
+  local self; self=$(readlink -f "$0")
+  tmux run-shell -b "$(printf '%q __respawn %q %q %q %q' "$self" "$pane" "$cwd" "$pid" "$inner")"
+}
+
+# Restore remain-on-exit to what it was before cmd_respawn_exec touched it.
+# Must run even when respawn-pane fails: left on, the pane would keep every
+# future dead process on screen instead of closing.
+restore_remain_on_exit() {
+  local pane="$1" prev="$2"
+  if [ -n "$prev" ]; then
+    tmux set-option -p -t "$pane" remain-on-exit "$prev" 2>/dev/null || true
+  else
+    tmux set-option -p -t "$pane" -u remain-on-exit 2>/dev/null || true
+  fi
+  tmux set-option -p -t "$pane" -u @wt_respawning 2>/dev/null || true
+}
+
+# Stop claude pid $1. Three SIGTERMs 2s apart give claude time to flush its
+# transcript (a resume needs it) and clean its own sessions/<pid>.json; SIGKILL
+# only as last resort.
+stop_claude() {
+  local pid="$1"
+  # registry entry is pid-keyed, so pin it to THIS process before deleting it
+  local procstart; procstart=$(session_field_of_pid "$pid" procStart || true)
+  local killed=false
+  for _ in 1 2 3; do
+    kill -TERM "$pid" 2>/dev/null || break
+    killed=true
+    # poll instead of a flat sleep: a caller respawning the pane sooner shrinks
+    # the window in which the pane sits dead
+    for _ in $(seq 20); do
+      kill -0 "$pid" 2>/dev/null || break 2
+      sleep 0.1
+    done
+  done
+  if kill -0 "$pid" 2>/dev/null; then
+    log "pid $pid ignored 3 SIGTERMs, sending SIGKILL"
+    kill -KILL "$pid" 2>/dev/null || true
+    sleep 1
+  fi
+  # a SIGKILLed claude leaves its registry entry behind — sidebar reads it as
+  # live. Only drop it if it still describes the process we just killed.
+  if $killed && [ "$(session_field_of_pid "$pid" procStart || true)" = "$procstart" ]; then
+    rm -f "$HOME/.claude/sessions/$pid.json"
+  fi
+}
+
+# Internal, invoked by respawn_pane through the tmux server.
+cmd_respawn_exec() {
+  local pane="$1" cwd="$2" pid="$3" inner="$4"
+  log "respawn: pane=$pane pid=${pid:-none} cwd=$cwd cmd=$inner"
+
+  # A pane whose process IS claude (respawned panes have no shell) would be
+  # destroyed by its own clean exit, and respawn-pane would then have no target.
+  # remain-on-exit keeps the pane in dead state so it can be revived — and
+  # @wt_respawning tells sidebar-go's pane-exited handler that this dead pane is
+  # coming back, so it does not orphan-kill the window's sidebar meanwhile.
+  local prev_roe; prev_roe=$(tmux show-options -p -t "$pane" -qv remain-on-exit 2>/dev/null || true)
+  tmux set-option -p -t "$pane" @wt_respawning 1 2>/dev/null || true
+  tmux set-option -p -t "$pane" remain-on-exit on 2>/dev/null || true
+  # shellcheck disable=SC2064  # expand pane/prev now: the trap outlives the locals
+  trap "$(printf 'restore_remain_on_exit %q %q' "$pane" "$prev_roe")" EXIT
+
+  [ -z "$pid" ] || stop_claude "$pid"
+  # -k because the pane's idle shell outlives claude
+  #
+  # `; exec <shell>` is what leaves a shell under claude. tmux runs the command
+  # through `sh -c`, which execs a lone simple command in place: the shell
+  # becomes claude, so quitting claude kills the pane, and with it the window's
+  # last non-sidebar pane (sidebar-go then orphan-kills the sidebar, window
+  # closes). A second command forces the fork, so quitting claude lands in zsh.
+  local shell; shell=$(tmux show-options -gv default-shell 2>/dev/null || true)
+  [ -n "$shell" ] || shell="${SHELL:-/bin/sh}"
+  if ! tmux respawn-pane -k -c "$cwd" -t "$pane" "$inner; exec $(printf '%q' "$shell")"; then
+    log "respawn: respawn-pane FAILED pane=$pane cwd=$cwd"
+    return 1
+  fi
+}
+
+source "$(dirname "$(readlink -f "$0")")/lib/log.sh"
+
+usage() {
+  cat <<'EOF'
+Usage: wt <command> [args]
+
+Commands:
+  new <name> [-t <file> [-G <grp>]] [-s [id]] [-b <be>] [-m <model>] [-c]  Create worktree + tmux window
+  here [-b <be>] [--cwd DIR] [<file>]  Respawn pane with fresh claude (in DIR)
+  restart [-n] [-b <be>] [<claude args>]  Respawn tmux pane, resuming this session
+  switch [-n] [<claude args>]        Restart on the other backend (claude <=> qlaude)
+  move tmux <sess>|herdr <space> [<pane>|<sid>] [-- <args>]
+                                     Move a claude session to a new tmux window / herdr tab
+  sleep [-n] [--for D] [--gh F] [--prompt T] [--terminal tN --sid S [--idle-since MS]]
+                                     Stop claude, wait in the pane, resume on wake
+  rm [-f] [-y] [<name>]              Remove worktree (auto-detect if no name)
+  close [-d] [-f]                    End this session: master pulled, claude stopped, window or Herdr tab closed
+  reorder [<group>]                  Move this window after its lead/follow group's last window
+  ls                               List worktrees
+
+Options for 'new', 'here', 'restart':
+  -b <be>      Backend: claude or qlaude. Default: whatever runs in this pane
+
+Options for 'new':
+  -t <file>    Copy file as TASK.md in worktree, claude reads it on start
+  -G <group>   Follower mode (needs -t): TASK.md gets a 'Group:' line, claude
+               starts with /follow, the window opens in the background and
+               moves after the group's last window. <group> = lead/follow group
+               name, e.g. 'acme'
+  -s [id]      Fork claude session into worktree (auto-detect if no id)
+  -m <model>   Model for the new claude: sonnet, opus, haiku, a full id, or an
+               @cf/ gateway id with -b qlaude. Default: the backend's default
+  -c           Carry the main checkout's uncommitted changes (stash pinned by SHA)
+
+Options for 'reorder':
+  <group>      Default: the group this session follows ('qflow role show'). Tags the
+               window @wt_group so later 'new -G' windows land after it
+
+Options for 'restart', 'switch':
+  -n           Dry run: print pane, pid, session id and command, change nothing
+
+Options for 'move':
+  <sess>|<space>  tmux session name, or herdr space name or id. Opens in the background
+  <pane>|<sid>    tmux %N, herdr tN, or a session id. Default: the session in this pane.
+                  The old pane/tab closes once its claude stopped; flags as 'restart'
+
+Options for 'sleep' (docs/session-sleep.md):
+  --for <dur>  Wake after a Go duration (30m, 1h)
+  --gh <flags> Wake on a qflow gh-wait condition, e.g. "--pr 12 --until review"
+  --prompt <t> Your own note, shown to the resumed claude on wake
+  --terminal <tN>  Sleep the claude in that herdr terminal, from outside it (qflow hibernate)
+  --sid <id>   Refuse unless the terminal's claude runs this session
+  --idle-since <ms>  Refuse unless the session is still status shell or idle with this statusUpdatedAt
+  -n           Dry run: print the sleeper command, change nothing
+               Always wakes on a SendMessage, a qboard answer or Enter in the pane
+
+Options for 'rm':
+  -f           Force remove + delete branch
+  -y           No prompt. Refuses a dirty worktree, deletes the branch only if
+               merged. Run from the worktree's own tmux window, it stops the
+               claude there first, so a claude can remove its own worktree
+
+Options for 'close':
+  -d           Delete the branch it leaves, only if merged into master/main
+  -f           Skip the clean-tree check
+               In a wt worktree, 'close' runs 'rm -y' (with -f: 'rm -y -f')
+
+Run 'wt <command> -h' for command-specific help.
+EOF
+  exit "${1:-0}"
+}
+
+# --- new ---
+
+# Echo the pane id (%N) of live session $1, from the `tmux` field
+# "<sess>:@<win>.%<pane>" of its ~/.claude/sessions registry file.
+pane_of_session() {
+  local f pid tm
+  for f in "$HOME"/.claude/sessions/*.json; do
+    [ -f "$f" ] || continue
+    pid=$(jq -r --arg s "$1" 'select(.sessionId == $s) | .pid // empty' "$f" 2>/dev/null) || continue
+    [[ "$pid" =~ ^[0-9]+$ ]] || continue
+    kill -0 "$pid" 2>/dev/null || continue
+    tm=$(jq -r '.tmux // empty' "$f" 2>/dev/null) || continue
+    [[ "${tm##*.}" =~ ^%[0-9]+$ ]] || continue
+    echo "${tm##*.}"
+    return 0
+  done
+  return 1
+}
+
+# Move window $1 (worktree $3) right after the last live window of lead/follow group
+# $2 in the same tmux session: the leader's window, then followers (windows tagged
+# @wt_group) in spawn order, even when the window is in another repo: the group
+# beats tmux-place-window's repo blocks. That hook only moves a new window and
+# never inserts it before a tagged window, so the group stays contiguous.
+place_in_group() {
+  local win="$1" group="$2" state="$HOME/.local/state/qrole" leader sess lpane lwin s idx wid tag best=-1 target=""
+  # tmux-place-window runs from an after-new-window `run-shell -b` hook: it is
+  # already forked when new-window returns but finishes later, and a move made
+  # before it ends gets undone
+  for _ in $(seq 50); do
+    pgrep -f "tmux-place-window ${win}( |\$)" >/dev/null 2>&1 || break
+    sleep 0.1
+  done
+  if pgrep -f "tmux-place-window ${win}( |\$)" >/dev/null 2>&1; then
+    echo "group $group: tmux-place-window still running after 5s, window left in place"
+    return 0
+  fi
+
+  command -v jq >/dev/null 2>&1 || return 0
+  leader=$(jq -r '.leader_sid // empty' "$state/groups/$group.json" 2>/dev/null) || true
+  [ -n "$leader" ] || { echo "group $group: no leader, window left in place"; return 0; }
+
+  sess=$(tmux display -p -t "$win" '#{session_id}') || return 0
+  lpane=$(pane_of_session "$leader") || { echo "group $group: leader has no window in this tmux session, window left in place"; return 0; }
+  lwin=$(tmux display -p -t "$lpane" '#{session_id} #{window_id}' 2>/dev/null) || lwin=""
+  read -r s lwin <<<"$lwin"
+  [ "$s" = "$sess" ] || { echo "group $group: leader has no window in this tmux session, window left in place"; return 0; }
+
+  # followers carry @wt_group from cmd_new, so they are found before their claude registers
+  while read -r wid idx tag; do
+    [ "$wid" != "$win" ] || continue
+    [ "$wid" = "$lwin" ] || [ "$tag" = "$group" ] || continue
+    if [ "$idx" -gt "$best" ]; then best=$idx; target=$wid; fi
+  done < <(tmux list-windows -t "$sess" -F '#{window_id} #{window_index} #{@wt_group}')
+
+  [ "$(tmux display -p -t "$win" '#{window_index}')" != "$((best + 1))" ] || return 0
+  local keep=()
+  [ "$(tmux display -p -t "$win" '#{window_active}')" = 1 ] || keep=(-d)
+  tmux move-window ${keep[@]+"${keep[@]}"} -a -s "$win" -t "$target" || { log "move-window $win after $target failed"; return 0; }
+  log "placed $win after group $group window $target"
+  echo "Moved window after group $group"
+}
+
+ensure_worktree_ignored() {
+  local root="$1" ex
+  git -C "$root" check-ignore -q worktree/x && return 0
+  ex=$(git -C "$root" rev-parse --path-format=absolute --git-path info/exclude) || return 0
+  mkdir -p "$(dirname "$ex")"
+  printf 'worktree/\n' >> "$ex"
+}
+
+# symlink paths from $root/.wt-sync into a worktree (gitignored files like .env*
+# managed by 1password, or dirs like plans/ that must write through to main)
+sync_wt_paths() {
+  local root="$1" wt_path="$2"
+  [ -f "$root/.wt-sync" ] || return 0
+  local synced=0 pattern src rel dst
+  while IFS= read -r pattern || [ -n "$pattern" ]; do
+    [[ "$pattern" =~ ^[[:space:]]*($|#) ]] && continue
+    pattern="${pattern#"${pattern%%[![:space:]]*}"}"
+    pattern="${pattern%"${pattern##*[![:space:]]}"}"
+    # shellcheck disable=SC2231  # $pattern is a glob by design; $root can hold spaces
+    for src in "$root"/$pattern; do
+      [ -e "$src" ] || continue
+      rel="${src#"$root/"}"
+      dst="$wt_path/$rel"
+      # a real dir at dst would swallow the link (ln nests inside it)
+      if [ -d "$dst" ] && [ ! -L "$dst" ]; then
+        log "wt-sync: $rel exists as a real dir in the worktree, skipped"
+        continue
+      fi
+      mkdir -p "$(dirname "$dst")"
+      ln -sfn "$src" "$dst"
+      synced=$((synced + 1))
+    done
+  done < "$root/.wt-sync"
+  [ $synced -eq 0 ] || log "wt-sync: symlinked $synced path(s)"
+}
+
+cmd_new() {
+  require_git_root
+  local name=""
+  local task_file=""
+  local carry=false
+  local session_id=""
+  local backend=""
+  local group=""
+  local model=""
+
+  # first arg must be the name (required, non-flag)
+  [ $# -eq 0 ] && die "wt new requires a name. Usage: wt new <name> [-t <file> [-G <group>]] [-s [id]]"
+  case "$1" in
+    -h|--help) usage 0 ;;
+    -*) die "name must be first arg and cannot start with '-': $1" ;;
+  esac
+  name="$1"; shift
+
+  validate_name "$name"
+
+  # parse remaining flags
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      -h|--help) usage 0 ;;
+      -t)
+        shift
+        [ $# -eq 0 ] && die "-t requires a file path"
+        task_file="$1"
+        [ -f "$task_file" ] || die "task file not found: $task_file"
+        ;;
+      -s)
+        shift
+        if [ $# -gt 0 ] && [[ "$1" =~ ^[0-9a-f]{8}- ]]; then
+          session_id="$1"
+        else
+          session_id="auto"
+          continue # don't shift — current $1 is next flag or end
+        fi
+        ;;
+      -b)
+        shift
+        [ $# -eq 0 ] && die "-b requires claude or qlaude"
+        backend=$(backend_cmd_of_flag "$1")
+        ;;
+      -G)
+        shift
+        [ $# -eq 0 ] && die "-G requires a group name"
+        [[ "$1" =~ ^[A-Za-z0-9._-]+$ ]] || die "-G: bad group name: $1"
+        group="$1"
+        ;;
+      -c) carry=true ;;
+      -m)
+        shift
+        [ $# -eq 0 ] && die "-m requires a model"
+        model="$1"
+        ;;
+      *) die "unknown option: $1" ;;
+    esac
+    shift
+  done
+
+  [ -n "$group" ] && [ -z "$task_file" ] && die "-G needs -t <file>"
+  [ -n "$group" ] && [ -n "$session_id" ] && die "-G cannot be combined with -s"
+
+  if [ -z "$backend" ]; then
+    local cur_pid="" me; me=$(self_pane)
+    [ -z "$me" ] || cur_pid=$(claude_pid_in_pane "$me" || true)
+    backend=$(backend_cmd_of_pid "$cur_pid")
+  fi
+  [ -z "$model" ] || backend=$(with_model "$model")
+
+  local branch="$BRANCH_PREFIX/$name"
+  local wt_path="$GIT_ROOT/worktree/$name"
+
+  [ -d "$wt_path" ] && die "worktree already exists: $wt_path (use 'wt rm $name' first)"
+  ensure_worktree_ignored "$GIT_ROOT"
+
+  # resolve branch: prefixed form first, then raw name, then create new
+  local resolved_branch=""
+  if git show-ref --verify --quiet "refs/heads/$branch"; then
+    resolved_branch="$branch"
+  elif [ "$name" != "$branch" ] && git show-ref --verify --quiet "refs/heads/$name"; then
+    resolved_branch="$name"
+  fi
+
+  if [ -n "$resolved_branch" ]; then
+    $carry && die "-c needs a new branch; $resolved_branch exists"
+    if ! git worktree add "$wt_path" "$resolved_branch" 2>&1; then
+      die "failed to create worktree"
+    fi
+    echo "Created worktree: $wt_path (existing branch: $resolved_branch)"
+  else
+    # the stash stack is shared across worktrees and sessions: pin our entry by SHA, never stash@{0}
+    local did_stash=false stash_sha=""
+    if $carry && [ -n "$(git status --porcelain)" ]; then
+      local stash_before; stash_before=$(git stash list | wc -l)
+      git stash push -u -m "wt new $name" >/dev/null
+      if [ "$(git stash list | wc -l)" -gt "$stash_before" ]; then
+        stash_sha=$(git stash list --format='%H %gs' | grep -E ": wt new ${name}$" | head -1 | cut -d' ' -f1 || true)
+        [ -n "$stash_sha" ] || die "stash entry 'wt new $name' not found; your changes are in git stash list"
+        did_stash=true
+        echo "Stashed uncommitted changes"
+      fi
+    fi
+
+    if ! git worktree add "$wt_path" -b "$branch" 2>&1; then
+      if $did_stash; then
+        git stash apply "$stash_sha" >/dev/null
+        stash_drop_sha "$stash_sha"
+      fi
+      die "failed to create worktree"
+    fi
+    echo "Created worktree: $wt_path (new branch: $branch)"
+
+    if $did_stash; then
+      git -C "$wt_path" stash apply "$stash_sha" >/dev/null
+      git stash apply "$stash_sha" >/dev/null
+      stash_drop_sha "$stash_sha"
+      echo "Carried uncommitted changes into worktree"
+    fi
+  fi
+
+  # copy task file
+  if [ -n "$task_file" ]; then
+    if [ -n "$group" ]; then
+      { printf 'Group: %s\n\n' "$group"; cat "$task_file"; } > "$wt_path/TASK.md"
+    else
+      cp "$task_file" "$wt_path/TASK.md"
+    fi
+    echo "Copied task file to worktree"
+  fi
+
+  # symlink CLAUDE.local.md
+  if [ -f "$GIT_ROOT/CLAUDE.local.md" ]; then
+    local local_md_target
+    if [ -L "$GIT_ROOT/CLAUDE.local.md" ]; then
+      local_md_target=$(readlink "$GIT_ROOT/CLAUDE.local.md")
+    else
+      local_md_target="$GIT_ROOT/CLAUDE.local.md"
+    fi
+    ln -sf "$local_md_target" "$wt_path/CLAUDE.local.md"
+    echo "Symlinked CLAUDE.local.md to worktree"
+    # part files: index `acme.md` has a sibling dir `acme/` in qflow holding
+    # split sections. Symlink that dir → .claude/local-md so the index's
+    # `read .claude/local-md/X.md` refs resolve and edits write through to source.
+    local part_dir="${local_md_target%.md}"
+    if [ -d "$part_dir" ]; then
+      mkdir -p "$wt_path/.claude"
+      # -n: replace an existing dir-symlink instead of nesting inside it (reused worktree)
+      ln -sfn "$part_dir" "$wt_path/.claude/local-md"
+      echo "Symlinked .claude/local-md (part files) to worktree"
+    fi
+  fi
+
+  # symlink .claude/settings*.json (skip git-tracked)
+  if [ -d "$GIT_ROOT/.claude" ]; then
+    mkdir -p "$wt_path/.claude"
+    for sf in "$GIT_ROOT/.claude"/settings*.json; do
+      [ -f "$sf" ] || continue
+      local bn; bn=$(basename "$sf")
+      git -C "$GIT_ROOT" ls-files --error-unmatch ".claude/$bn" &>/dev/null && continue
+      ln -sf "$sf" "$wt_path/.claude/$bn"
+    done
+    echo "Symlinked .claude/settings*.json to worktree"
+  fi
+
+  sync_wt_paths "$GIT_ROOT" "$wt_path"
+
+  # copy nvim session with rewritten paths
+  if [ -f "$GIT_ROOT/.nvim/session.vim" ]; then
+    mkdir -p "$wt_path/.nvim"
+    sed "s|$GIT_ROOT|$wt_path|g" "$GIT_ROOT/.nvim/session.vim" > "$wt_path/.nvim/session.vim"
+    echo "Copied nvim session (paths rewritten)"
+  fi
+
+  # fork claude session
+  if [ -n "$session_id" ]; then
+    local claude_projects="$HOME/.claude/projects"
+    local src_dir=""
+
+    if [ "$session_id" = "auto" ]; then
+      # resolve the claude pane in THIS tmux window (paneId -> session -> cwd).
+      # old heuristic grabbed the newest jsonl in the repo dir = whatever session
+      # committed last, often the wrong pane / a background session.
+      local detected; detected=$(detect_window_session) || true
+      if [ -n "$detected" ]; then
+        session_id="${detected%%$'\t'*}"
+        local src_cwd="${detected#*$'\t'}"
+        src_dir="$claude_projects/$(echo "$src_cwd" | sed 's|/|-|g')"
+        echo "Auto-detected session: $session_id"
+      else
+        # fallback: newest transcript under the repo's project dir
+        src_dir="$claude_projects/$(echo "$GIT_ROOT" | sed 's|/|-|g')"
+        session_id=$(ls -t "$src_dir"/*.jsonl 2>/dev/null | head -1 | xargs basename 2>/dev/null | sed 's/\.jsonl$//')
+        if [ -z "$session_id" ]; then
+          echo "Warning: no claude sessions found in $src_dir"
+          session_id=""
+        else
+          echo "Auto-detected session (fallback): $session_id"
+        fi
+      fi
+    else
+      # explicit id: look under the repo's project dir
+      src_dir="$claude_projects/$(echo "$GIT_ROOT" | sed 's|/|-|g')"
+    fi
+
+    local dst_key; dst_key=$(echo "$wt_path" | sed 's|/|-|g')
+    local dst_dir="$claude_projects/$dst_key"
+
+    if [ -n "$session_id" ] && [ -f "$src_dir/$session_id.jsonl" ]; then
+      mkdir -p "$dst_dir"
+      cp "$src_dir/$session_id.jsonl" "$dst_dir/"
+      [ -d "$src_dir/$session_id" ] && cp -r "$src_dir/$session_id" "$dst_dir/"
+      echo "Copied claude session $session_id to worktree"
+    elif [ -n "$session_id" ]; then
+      echo "Warning: session $session_id not found in $src_dir"
+      session_id=""
+    fi
+  fi
+
+  local launch
+  if [ -n "$session_id" ]; then
+    launch="$(qboard_from "$session_id")$backend --resume $(printf '%q' "$session_id") --fork-session"
+  elif [ -n "$group" ]; then
+    launch="$backend '/follow'"
+  elif [ -n "$task_file" ]; then
+    launch="$backend 'read TASK.md and continue'"
+  else
+    launch="$backend"
+  fi
+
+  if in_herdr; then
+    local focus=(--focus) tid
+    [ -z "$group" ] || focus=()
+    tid=$("$(term_bin)" new-tab --name "$name" --cwd "$wt_path" ${focus[@]+"${focus[@]}"} "$launch")
+    log "created herdr tab name=$name terminal=$tid wt_path=$wt_path"
+    echo "Herdr tab '$name' created ($tid)"
+    return 0
+  fi
+
+  # create tmux window (target by window_id — name is unreliable with automatic-rename)
+  if [ -n "${TMUX:-}" ]; then
+    local win_id
+    local detach=()
+    [ -z "$group" ] || detach=(-d)
+    win_id=$(tmux new-window ${detach[@]+"${detach[@]}"} -n "$name" -c "$wt_path" -P -F '#{window_id}')
+    tmux set-option -w -t "$win_id" automatic-rename off
+    tmux set-option -w -t "$win_id" "@wt_name" "$name"
+    [ -z "$group" ] || tmux set-option -w -t "$win_id" "@wt_group" "$group"
+    log "created tmux window name=$name win_id=$win_id wt_path=$wt_path"
+
+    tmux send-keys -t "$win_id" "$launch" Enter
+
+    qflow ensure 2>/dev/null &
+    [ -z "$group" ] || place_in_group "$win_id" "$group"
+    echo "Tmux window '$name' created"
+  fi
+}
+
+# --- here ---
+
+# The qboard mod loads the board of session $1 when the new
+# session has none of its own. Prints nothing for an unknown old session.
+qboard_from() {
+  [ -z "${1:-}" ] || printf 'QBOARD_FROM=%q ' "$1"
+}
+
+# Copy the task list of session $1 into session $2's dir. Tasks live in
+# ~/.claude/tasks/<sessionId>/<n>.json and TaskList reads the dir per call, so
+# seeding it before claude starts is enough to restore them. Returns 1 (nothing
+# copied) when session $1 has no tasks.
+carry_tasks() {
+  local src="$HOME/.claude/tasks/$1" dst="$HOME/.claude/tasks/$2"
+  compgen -G "$src/*.json" >/dev/null 2>&1 || return 1
+  mkdir -p "$dst" || return 1
+  # *.json only: .lock is the writer's flock file, not task state
+  cp "$src"/*.json "$dst"/ 2>/dev/null || { rm -rf "$dst"; return 1; }
+}
+
+# best effort: a failure must not block the respawn
+handoff_role() {
+  command -v qflow >/dev/null 2>&1 || return 0
+  local out
+  if out=$(qflow role handoff "$1" "$2" 2>&1); then
+    [ "$out" = none ] || echo "role: $out"
+  else
+    log "qflow role handoff $1 $2 failed: $out"
+    echo "role: handoff failed ($out)"
+  fi
+}
+
+release_roles() {
+  command -v qflow >/dev/null 2>&1 || { cat >/dev/null; return 0; }
+  local sid out
+  while IFS= read -r sid; do
+    [ -n "$sid" ] || continue
+    out=$(QROLE_SID="$sid" qflow role none -f 2>&1) || {
+      log "qflow role none $sid failed: $out"
+      echo "wt: warning: qflow role none $sid failed: $out" >&2
+    }
+  done
+}
+
+sids_in_window() {
+  local pane pid
+  while IFS= read -r pane; do
+    pid=$(claude_pid_in_pane "$pane" || true)
+    [ -z "$pid" ] || session_field_of_pid "$pid" sessionId || true
+  done < <(tmux list-panes -t "$1" -F '#{pane_id}' 2>/dev/null)
+}
+
+cmd_here() {
+  local backend="" to_cwd=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      -h|--help) usage 0 ;;
+      --cwd)
+        [ $# -ge 2 ] || die "--cwd requires a directory"
+        [ -d "$2" ] || die "--cwd: no such directory: $2"
+        to_cwd=$(CDPATH= cd -- "$2" && pwd); shift 2 ;;
+      -b)
+        [ $# -ge 2 ] || die "-b requires claude or qlaude"
+        backend=$(backend_cmd_of_flag "$2"); shift 2 ;;
+      *) break ;;
+    esac
+  done
+  local file="${1:-}"
+  [ $# -le 1 ] || die "wt here: options go before the file, got: $*"
+
+  local pid="" me; me=$(self_pane)
+  [ -z "$me" ] || pid=$(claude_pid_in_pane "$me" || true)
+  [ -n "$backend" ] || backend=$(backend_cmd_of_pid "$pid")
+
+  local inner="$backend" old="" new="" abs_file=""
+  if [ -n "$file" ]; then
+    [ -f "$file" ] || die "file not found: $file"
+    abs_file="$(cd "$(dirname "$file")" && pwd)/$(basename "$file")"
+  fi
+  [ -z "$pid" ] || old=$(session_field_of_pid "$pid" sessionId || true)
+  command -v uuidgen >/dev/null 2>&1 && new=$(uuidgen | tr 'A-Z' 'a-z')
+  [ -z "$new" ] || inner="$inner $(printf -- '--session-id %q' "$new")"
+  if [ -n "$old" ] && [ -n "$new" ] && carry_tasks "$old" "$new"; then
+    echo "tasks: carried $(ls "$HOME/.claude/tasks/$new"/*.json | wc -l | tr -d ' ') into session $new"
+  else
+    echo "tasks: none carried — new session starts with an empty task list"
+  fi
+  [ -z "$abs_file" ] || inner="$inner $(printf '%q' "read $abs_file and continue the work described there")"
+  if [ -n "$old" ] && [ -n "$new" ]; then
+    handoff_role "$old" "$new"
+  elif [ -n "$pid" ]; then
+    log "qflow role handoff skipped: old='$old' new='$new' pid=$pid"
+    echo "role: handoff skipped (session id unknown), any lead/follow role stays on the old session"
+  fi
+
+  local cwd="$PWD"
+  [ -z "$pid" ] || cwd=$(session_field_of_pid "$pid" cwd) || cwd="$PWD"
+  [ -z "$to_cwd" ] || cwd="$to_cwd"
+  respawn_pane "$(qboard_from "$old")$inner" "$pid" "$cwd"
+}
+
+# Echo the live claude pid of session $1. A SIGKILLed claude leaves its registry
+# file behind, and `wt restart` reuses the sid under a new pid, so only a live
+# claude process counts.
+live_pid_of_session() {
+  local f pid
+  for f in "$HOME"/.claude/sessions/*.json; do
+    [ -f "$f" ] || continue
+    pid=$(jq -r --arg s "$1" 'select(.sessionId == $s) | .pid // empty' "$f" 2>/dev/null) || continue
+    [[ "$pid" =~ ^[0-9]+$ ]] || continue
+    kill -0 "$pid" 2>/dev/null || continue
+    [[ "$(ps -o comm= -p "$pid" 2>/dev/null)" =~ (^|/)claude$ ]] || continue
+    echo "$pid"
+    return 0
+  done
+  return 1
+}
+
+pane_of_pid() {
+  local tm t
+  tm=$(session_field_of_pid "$1" tmux || true)
+  if [[ "${tm##*.}" =~ ^%[0-9]+$ ]]; then echo "${tm##*.}"; return 0; fi
+  command -v hc >/dev/null 2>&1 || return 1
+  local ls; ls=$(hc ls) || die "hc ls failed: herdr-core not reachable"
+  for t in $(jq -r '.terminals[]?.address' <<<"$ls"); do
+    [ "$(claude_pid_in_pane "$t" || true)" = "$1" ] || continue
+    echo "$t"
+    return 0
+  done
+  return 1
+}
+
+herdr_space_id() {
+  local ids ls
+  ls=$(herdr-app ls) || die "herdr-app ls failed: is the Herdr window open?"
+  ids=$(jq -r --arg s "$1" '.spaces[]? | select(.id == $s or .name == $s) | .id' <<<"$ls") || return 1
+  [ -n "$ids" ] || return 1
+  [ "$(wc -l <<<"$ids")" -eq 1 ] || die "herdr space name '$1' is not unique, pass its id"
+  echo "$ids"
+}
+
+cmd_move() {
+  [ "${1:-}" = -h ] || [ "${1:-}" = --help ] && usage 0
+  [ $# -ge 2 ] || die "usage: wt move tmux <session> | herdr <space> [<pane>|<session id>] [-- <claude args>]"
+  local mux="$1" dest="$2" src="" to=()
+  shift 2
+  if [ $# -gt 0 ] && [ "$1" != -- ]; then src="$1"; shift; fi
+  [ "${1:-}" != -- ] || shift
+  command -v jq >/dev/null 2>&1 || die "wt move needs jq"
+
+  case "$mux" in
+    tmux)
+      tmux has-session -t "=$dest" 2>/dev/null || die "no tmux session: $dest"
+      to=(--tmux-session "$dest") ;;
+    herdr)
+      local space; space=$(herdr_space_id "$dest") || die "no herdr space: $dest"
+      to=(--herdr-space "$space") ;;
+    *) die "wt move takes tmux or herdr, got: $mux" ;;
+  esac
+
+  local old pid
+  if [ -z "$src" ]; then
+    old=$(self_pane)
+    [ -n "$old" ] || die "not in tmux or herdr: name a pane or a session id"
+    pid=$(claude_pid_in_pane "$old" || true)
+  elif [[ "$src" =~ ^%[0-9]+$|^t[0-9a-z]+$ ]]; then
+    old="$src"
+    pid=$(claude_pid_in_pane "$old" || true)
+  else
+    pid=$(live_pid_of_session "$src") || die "no live claude with session id $src"
+    old=$(pane_of_pid "$pid") || die "session $src runs in no tmux pane or herdr tab"
+  fi
+  [ -n "$pid" ] || die "no claude process found in $old"
+  local sid; sid=$(session_field_of_pid "$pid" sessionId) \
+    || die "no sessionId for pid $pid (~/.claude/sessions/$pid.json missing)"
+  local cwd; cwd=$(session_field_of_pid "$pid" cwd) || die "no cwd for pid $pid"
+
+  local inner; inner="$(backend_cmd_of_pid "$pid") $(printf -- '--resume %q' "$sid")"
+  [ $# -eq 0 ] || inner="$inner $(printf '%q ' "$@")"
+  local name; name=$(basename "$cwd")
+  local run; run="$(printf '%q __move-stop %q %q %q %q' "$(readlink -f "$0")" "$pid" "$old" "$sid" "$name") && $inner"
+  # tmux runs the command with no shell after it; herdr's tab.new keeps one itself
+  [ "$mux" != tmux ] || run="{ $run; }; exec $(printf '%q' "${SHELL:-/bin/sh}")"
+
+  local new; new=$("$(term_bin)" new-tab "${to[@]}" --name "$name" --cwd "$cwd" "$run") \
+    || die "could not open a $mux tab in $dest; session left in $old"
+  log "move: sid=$sid pid=$pid from=$old to=$mux:$dest new=$new cwd=$cwd cmd=$inner"
+  echo "Moving session $sid from $old to $mux $dest ($new)"
+}
+
+# Runs in the new tab, not in cmd_move: a self-move's cmd_move is a child of the
+# claude stopped here, so anything after the stop in cmd_move would die with it.
+cmd_move_stop_exec() {
+  local pid="$1" old="$2" sid="$3" name="$4" out
+  if [ -n "${TMUX_PANE:-}" ]; then
+    local win role group
+    win=$(tmux display -p -t "$TMUX_PANE" '#{window_id}')
+    tmux set-option -w -t "$win" automatic-rename off
+    tmux set-option -w -t "$win" @wt_name "$name"
+    read -r role group < <(QROLE_SID="$sid" qflow role show 2>/dev/null || true) || true
+    if [ "${role:-}" = follower ] && [ -n "${group:-}" ]; then
+      tmux set-option -w -t "$win" @wt_group "$group"
+      place_in_group "$win" "$group"
+    fi
+  fi
+  stop_claude "$pid"
+  if kill -0 "$pid" 2>/dev/null; then
+    echo "wt move: claude $pid still runs after SIGKILL, not resuming session $sid" >&2
+    return 1
+  fi
+  out=$("$(term_bin)" kill "$old" 2>&1) || log "move: closing old $old failed: $out"
+}
+
+# --- restart ---
+
+# Die on an arg claude would not take as a flag or flag value, before the
+# running claude is stopped: after the stop, the new claude would exit on an
+# unknown flag, or read a stray word as its first prompt.
+check_claude_flags() {
+  local help line col f a want=none known=() one=() many=()
+  [ $# -gt 0 ] || return 0
+  help=$(claude --help 2>/dev/null) || { log "restart: claude --help failed, args not checked"; return 0; }
+  while IFS= read -r line; do
+    col=$(sed -E 's/^[[:space:]]+//; s/   .*//' <<<"$line")
+    for f in $(grep -oE -- '--?[A-Za-z][A-Za-z0-9-]*' <<<"$col"); do
+      known+=("$f")
+      case "$col" in *'...'*) many+=("$f") ;; *'<'*|*'['*) one+=("$f") ;; esac
+    done
+  done < <(grep -E '^[[:space:]]+-' <<<"$help")
+  for a in "$@"; do
+    if [ "$want" = one ]; then want=none; continue; fi
+    case "$a" in
+      -?*)
+        f=${a%%=*}
+        printf '%s\n' "${known[@]}" | grep -qxF -- "$f" \
+          || die "claude has no option $f: not restarting (claude keeps running). The session cwd cannot change on restart."
+        want=none
+        [ "$f" != "$a" ] && continue
+        if printf '%s\n' "${many[@]}" | grep -qxF -- "$f"; then want=many
+        elif printf '%s\n' "${one[@]}" | grep -qxF -- "$f"; then want=one
+        fi ;;
+      *)
+        [ "$want" = many ] || die "'$a' is no flag value: not restarting (claude keeps running). wt restart passes only claude flags." ;;
+    esac
+  done
+}
+
+cmd_restart() {
+  local dry=false backend=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      -h|--help) usage 0 ;;
+      -n|--dry-run) dry=true; shift ;;
+      -b)
+        [ $# -ge 2 ] || die "-b requires claude or qlaude"
+        backend=$(backend_cmd_of_flag "$2"); shift 2 ;;
+      *) break ;;
+    esac
+  done
+  local pane; pane=$(self_pane)
+  [ -n "$pane" ] || die "wt restart requires tmux (with TMUX_PANE) or herdr"
+  check_claude_flags "$@"
+
+  local pid; pid=$(claude_pid_in_pane "$pane") || true
+  [ -n "$pid" ] || die "no claude process found in pane $pane"
+  local sid; sid=$(session_field_of_pid "$pid" sessionId) \
+    || die "no sessionId for pid $pid (~/.claude/sessions/$pid.json missing or jq absent)"
+  # the session's own cwd, not $PWD: a transcript is keyed by cwd, and $PWD here
+  # is claude's Bash-tool cwd, which any earlier `cd` may have moved elsewhere
+  local cwd; cwd=$(session_field_of_pid "$pid" cwd) || cwd="$PWD"
+
+  # flags of the original invocation are not carried over — pass them again.
+  # %q each: `inner` is re-parsed by a shell on the way to respawn-pane
+  [ -n "$backend" ] || backend=$(backend_cmd_of_pid "$pid")
+  local inner; inner="$backend $(printf -- '--resume %q' "$sid")"
+  [ $# -gt 0 ] && inner="$inner $(printf '%q ' "$@")"
+
+  if $dry; then
+    printf 'pane:    %s\npid:     %s\nsession: %s\ncwd:     %s\ncommand: %s\n' \
+      "$pane" "$pid" "$sid" "$cwd" "$inner"
+    return 0
+  fi
+
+  echo "Restarting session $sid in $pane"
+  respawn_pane "$inner" "$pid" "$cwd"
+}
+
+# --- sleep ---
+
+# Echo the pane command that holds a stopped session: $1 sid, $2 name,
+# $3 resume command (backend), rest = qflow sleep flags. %q each: the string is
+# re-parsed by a shell on the way to respawn-pane.
+sleep_inner() {
+  local sid="$1" name="$2" backend="$3"; shift 3
+  printf 'qflow sleep --sid %q --name %q --cmd %q' "$sid" "$name" "$backend"
+  [ $# -eq 0 ] || printf ' %q' "$@"
+  echo
+}
+
+cmd_sleep() {
+  local dry=false args=() term="" want_sid="" idle_since=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      -h|--help) usage 0 ;;
+      -n|--dry-run) dry=true; shift ;;
+      --for|--gh|--prompt)
+        [ $# -ge 2 ] || die "$1 requires a value"
+        args+=("$1" "$2"); shift 2 ;;
+      --terminal|--sid|--idle-since)
+        [ $# -ge 2 ] || die "$1 requires a value"
+        case "$1" in
+          --terminal) term="$2" ;;
+          --sid) want_sid="$2" ;;
+          *) idle_since="$2" ;;
+        esac
+        shift 2 ;;
+      *) die "unknown sleep option: $1" ;;
+    esac
+  done
+  local pane
+  if [ -n "$term" ]; then
+    [[ "$term" =~ ^t[0-9a-z]+$ ]] || die "--terminal takes a herdr terminal id (tN), got: $term"
+    pane="$term"
+  else
+    pane=$(self_pane)
+    [ -n "$pane" ] || die "wt sleep requires tmux (with TMUX_PANE) or herdr"
+  fi
+  local pid; pid=$(claude_pid_in_pane "$pane") || true
+  [ -n "$pid" ] || die "no claude process found in pane $pane"
+  local sid; sid=$(session_field_of_pid "$pid" sessionId) \
+    || die "no sessionId for pid $pid (~/.claude/sessions/$pid.json missing or jq absent)"
+  [ -z "$want_sid" ] || [ "$sid" = "$want_sid" ] || die "terminal $pane runs session $sid, not $want_sid"
+  local cwd; cwd=$(session_field_of_pid "$pid" cwd) || cwd="$PWD"
+  local name; name=$(session_field_of_pid "$pid" name) || name=""
+  local inner; inner=$(sleep_inner "$sid" "$name" "$(backend_cmd_of_pid "$pid")" "${args[@]}")
+  if [ -n "$idle_since" ]; then
+    local st at
+    st=$(session_field_of_pid "$pid" status) || st=""
+    at=$(session_field_of_pid "$pid" statusUpdatedAt) || at=""
+    { [ "$st" = shell ] || [ "$st" = idle ]; } && [ "$at" = "$idle_since" ] \
+      || die "session $sid moved on (status ${st:-none} since ${at:-?}, want shell or idle since $idle_since)"
+  fi
+
+  if $dry; then
+    printf 'pane:    %s\npid:     %s\nsession: %s\ncwd:     %s\ncommand: %s\n' \
+      "$pane" "$pid" "$sid" "$cwd" "$inner"
+    return 0
+  fi
+  echo "Sleeping session $sid in $pane (background shells of this claude end now)"
+  respawn_pane "$inner" "$pid" "$cwd" "$term"
+}
+
+cmd_switch() {
+  [ "${1:-}" = -h ] || [ "${1:-}" = --help ] && usage 0
+  local pid="" me; me=$(self_pane)
+  [ -z "$me" ] || pid=$(claude_pid_in_pane "$me" || true)
+  [ -n "$pid" ] || die "no claude process found in pane ${me:-<unset>}"
+  local to; to=$(other_backend "$(backend_cmd_of_pid "$pid")")
+  echo "Switching to $to"
+  cmd_restart -b "$to" "$@"
+}
+
+cmd_reorder() {
+  [ "${1:-}" = -h ] || [ "${1:-}" = --help ] && usage 0
+  [ $# -le 1 ] || die "usage: wt reorder [<group>]"
+  [ -n "${TMUX_PANE:-}" ] || die "not in tmux"
+  local group="${1:-}" role win
+  if [ -z "$group" ]; then
+    read -r role group < <(qflow role show 2>/dev/null || true) || true
+    [ "${role:-}" = follower ] && [ -n "$group" ] || die "not a follower; pass a group"
+  fi
+  win=$(tmux display -p -t "$TMUX_PANE" '#{window_id}')
+  tmux set-option -w -t "$win" "@wt_group" "$group"
+  place_in_group "$win" "$group"
+}
+
+# --- rm ---
+
+merged_into() {
+  local branch="$1" def ref
+  local -a refs=(origin/master master origin/main main)
+  def=$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null || true)
+  [ -z "$def" ] || refs=("$def" "${def#origin/}")
+  for ref in "${refs[@]}"; do
+    [ "$ref" != "$branch" ] || continue
+    git rev-parse --verify --quiet "$ref^{commit}" >/dev/null || continue
+    if git merge-base --is-ancestor "refs/heads/$branch" "$ref" 2>/dev/null; then
+      echo "$ref"
+      return 0
+    fi
+  done
+  return 1
+}
+
+# a herdr mod link into the removed worktree would dangle: point it at the same path in the main checkout
+relink_herdr_mods() {
+  local root="$1" wt_path="$2" link target main
+  for link in "${HERDR_DIR:-$HOME/.config/herdr-app}"/mods/*; do
+    [ -L "$link" ] || continue
+    target=$(readlink "$link")
+    case "$target/" in "$wt_path/"*) ;; *) continue ;; esac
+    main="$root${target#"$wt_path"}"
+    if [ -e "$main" ]; then
+      if ln -sfn "$main" "$link"; then echo "Relinked herdr mod $(basename "$link") -> $main"
+      else echo "Could not relink herdr mod $(basename "$link") -> $main" >&2; fi
+    else
+      if rm -f "$link"; then echo "Removed herdr mod link $(basename "$link"): $main does not exist"
+      else echo "Could not remove dangling herdr mod link $link" >&2; fi
+    fi
+  done
+}
+
+remove_worktree() {
+  local root="$1" wt_path="$2" branch="$3" force="$4" delete_branch="$5"
+  if $force; then
+    git -C "$root" worktree remove --force "$wt_path" || return 1
+  else
+    # same list as the `wt rm -y` dirty-check allowlist: git refuses any untracked file
+    git -C "$wt_path" clean -fq -- TASK.md HANDOFF.md RULES.md FOLLOW-STATUS.md || return 1
+    git -C "$root" worktree remove "$wt_path" || return 1
+  fi
+  git -C "$root" worktree prune 2>/dev/null || true
+  echo "Removed worktree: $wt_path"
+  relink_herdr_mods "$root" "$wt_path"
+  $delete_branch || return 0
+  if [ -z "$branch" ]; then
+    echo "Worktree was on a detached HEAD; no branch deleted."
+  elif git -C "$root" branch -D "$branch" >/dev/null 2>&1; then
+    echo "Deleted branch: $branch"
+  else
+    echo "Could not delete branch: $branch"
+  fi
+}
+
+# Internal, invoked by cmd_rm through the tmux server, because wt is a child of
+# the claude it stops. claude goes first: its exit hooks and transcript flush
+# still need the worktree as cwd.
+cmd_rm_exec() {
+  local root="$1" wt_path="$2" branch="$3" force="$4" delete_branch="$5" win="$6"
+  log "rm exec: wt_path=$wt_path branch=${branch:-<detached>} force=$force delete_branch=$delete_branch win=$win"
+  local pane pid sids
+  sids=$(sids_in_window "$win")
+  while IFS= read -r pane; do
+    pid=$(claude_pid_in_pane "$pane" || true)
+    [ -z "$pid" ] || stop_claude "$pid"
+  done < <(tmux list-panes -t "$win" -F '#{pane_id}' 2>/dev/null)
+  release_roles <<<"$sids"
+
+  local out
+  if ! out=$(remove_worktree "$root" "$wt_path" "$branch" "$force" "$delete_branch" 2>&1); then
+    log "rm exec FAILED: $out"
+    tmux display-message "wt rm failed: ${out##*$'\n'}" 2>/dev/null || true
+    return 1
+  fi
+  log "rm exec: $out"
+  tmux kill-window -t "$win" 2>/dev/null || true
+  tmux display-message "wt: removed $(basename "$wt_path")" 2>/dev/null || true
+}
+
+# Internal, run by cmd_rm in a background helper Herdr tab (Herdr has no run-shell). A
+# failure leaves the helper tab open with the error; success closes both tabs.
+cmd_rm_herdr_exec() {
+  local root="$1" wt_path="$2" branch="$3" force="$4" delete_branch="$5" term="$6"
+  log "rm herdr exec: wt_path=$wt_path branch=${branch:-<detached>} force=$force delete_branch=$delete_branch terminal=$term"
+  local pid sids="" out
+  pid=$(claude_pid_in_pane "$term" || true)
+  if [ -n "$pid" ]; then
+    sids=$(session_field_of_pid "$pid" sessionId || true)
+    stop_claude "$pid"
+  fi
+  release_roles <<<"$sids"
+  if ! out=$(remove_worktree "$root" "$wt_path" "$branch" "$force" "$delete_branch" 2>&1); then
+    log "rm herdr exec FAILED: $out"
+    echo "wt rm failed: $out"
+    return 1
+  fi
+  log "rm herdr exec: $out"
+  "$(term_bin)" kill "$term" 2>/dev/null || true
+  "$(term_bin)" kill "$HC_TERMINAL_ID"
+}
+
+cmd_rm() {
+  require_git_root
+  local force=false yes=false name=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      -h|--help) usage 0 ;;
+      -f) force=true ;;
+      -y) yes=true ;;
+      -*) die "unknown option for rm: $1" ;;
+      *) [ -z "$name" ] || die "rm takes one name, got '$name' and '$1'"
+         name="$1" ;;
+    esac
+    shift
+  done
+
+  local wt_path branch
+
+  if [ -z "$name" ]; then
+    # auto-detect from cwd
+    local cwd; cwd=$(pwd -P)
+    if [[ "$cwd" == "$GIT_ROOT/worktree/"* ]]; then
+      # extract worktree name from path
+      name="${cwd#"$GIT_ROOT/worktree/"}"
+      name="${name%%/*}"
+    elif $yes && [ -n "${TMUX_PANE:-}" ]; then
+      # claude's Bash cwd may have been moved out of the worktree by an earlier cd
+      name=$(tmux display -p -t "$TMUX_PANE" '#{@wt_name}' 2>/dev/null || true)
+    fi
+    [ -n "$name" ] || die "not inside a worktree — specify name: wt rm <name>"
+    echo "Auto-detected worktree: $name"
+    if ! $yes; then
+      echo -n "Remove worktree '$name'? [y/N] "
+      read -r confirm
+      [[ "$confirm" =~ ^[yY]$ ]] || { echo "Aborted."; exit 0; }
+    fi
+    cd "$GIT_ROOT"
+  fi
+
+  # same charset as 'wt new': $name reaches an rm -rf cache path below, and a
+  # traversing name resolving onto a registered worktree would slip past
+  # `git worktree remove`
+  validate_name "$name"
+
+  wt_path="$GIT_ROOT/worktree/$name"
+
+  [ -d "$wt_path" ] || die "worktree not found: $wt_path"
+  # Read the branch out of the worktree; never rebuild it from $BRANCH_PREFIX.
+  # The prefix can differ from the one 'wt new' used (WT_BRANCH_PREFIX vs the
+  # git user.name fallback), and -D would then delete a same-named branch that
+  # this worktree never owned.
+  branch=$(git -C "$wt_path" symbolic-ref --quiet --short HEAD 2>/dev/null || true)
+  log "rm name=$name wt_path=$wt_path branch=${branch:-<detached>} force=$force yes=$yes"
+
+  local delete_branch=$force
+  if $yes && ! $force; then
+    local dirty; dirty=$(git -C "$wt_path" status --porcelain 2>/dev/null \
+      | grep -vxE '\?\? (TASK|HANDOFF|RULES|FOLLOW-STATUS)\.md' || true)
+    [ -z "$dirty" ] || die "worktree has uncommitted or untracked files, nothing removed (commit them, or 'wt rm -y -f' to drop them):"$'\n'"$dirty"
+    if [ -n "$branch" ]; then
+      timeout 20 git -C "$GIT_ROOT" fetch --quiet origin 2>/dev/null || true
+      local merged
+      if merged=$(merged_into "$branch"); then
+        delete_branch=true
+        echo "Branch $branch is merged into $merged: deleting it"
+      else
+        echo "Branch $branch is not merged into the default branch: keeping it (a squash merge does not count; 'wt rm -f' deletes it anyway)"
+      fi
+    fi
+  fi
+
+  if $yes && in_herdr; then
+    local hpid hcwd=""
+    hpid=$(claude_pid_in_pane "$HC_TERMINAL_ID" || true)
+    if [ -n "$hpid" ]; then
+      hcwd=$(session_field_of_pid "$hpid" cwd || true)
+      [ -n "$hcwd" ] || die "claude $hpid runs in this tab but its cwd is unknown (no registry entry): nothing removed"
+    fi
+    case "$hcwd/" in
+      "$wt_path/"*)
+        echo "Stopping claude in this tab, then removing $wt_path. This session ends now."
+        "$(term_bin)" new-tab --name "wt-rm-$name" --cwd "$GIT_ROOT" "$(printf '%q __rm-herdr %q %q %q %q %q %q' \
+          "$(readlink -f "$0")" "$GIT_ROOT" "$wt_path" "$branch" "$force" "$delete_branch" "$HC_TERMINAL_ID")" >/dev/null
+        return 0 ;;
+    esac
+  fi
+
+  # find tmux window by @wt_name tag (set during wt new)
+  local target_win="" own_win=""
+  if [ -n "${TMUX:-}" ]; then
+    [ -z "${TMUX_PANE:-}" ] || own_win=$(tmux display -p -t "$TMUX_PANE" '#{window_id}' 2>/dev/null || true)
+    if [ -n "$own_win" ] && [ "$(tmux display -p -t "$own_win" '#{@wt_name}' 2>/dev/null)" = "$name" ]; then
+      target_win=$own_win
+    else
+      target_win=$(window_of_worktree "$name" "$wt_path" || true)
+    fi
+    log "pre-remove scan: target_win=${target_win:-<none>} own_win=${own_win:-<none>}"
+  fi
+
+  if $yes && [ -n "$target_win" ] && [ "$own_win" = "$target_win" ]; then
+    echo "Stopping claude in this window, then removing $wt_path. This session ends now."
+    local self; self=$(readlink -f "$0")
+    tmux run-shell -b "$(printf '%q __rm %q %q %q %q %q %q' \
+      "$self" "$GIT_ROOT" "$wt_path" "$branch" "$force" "$delete_branch" "$target_win")"
+    return 0
+  fi
+
+  local sids=""
+  [ -z "$target_win" ] || sids=$(sids_in_window "$target_win")
+  remove_worktree "$GIT_ROOT" "$wt_path" "$branch" "$force" "$delete_branch"
+  release_roles <<<"$sids"
+
+  if [ -n "${TMUX:-}" ]; then
+    if [ -n "$target_win" ]; then
+      log "killing window by id: $target_win"
+      tmux kill-window -t "$target_win" 2>/dev/null && log "killed by id OK" || log "kill by id FAILED"
+    else
+      log "kill FAILED: no window found for name=$name"
+    fi
+    echo "Closed tmux window: $name"
+  else
+    log "not in tmux, skipping window kill"
+  fi
+}
+
+# --- close ---
+
+default_branch() {
+  local def
+  def=$(git symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null || true)
+  if [ -n "$def" ]; then echo "${def#origin/}"; return 0; fi
+  for def in master main; do
+    git rev-parse --verify --quiet "refs/heads/$def" >/dev/null && { echo "$def"; return 0; }
+  done
+  return 1
+}
+
+# Internal, invoked by cmd_close through the tmux server, because wt is a child of
+# the claude it stops.
+cmd_close_exec() {
+  local win="$1" pane pid sids
+  log "close exec: win=$win"
+  sids=$(sids_in_window "$win")
+  while IFS= read -r pane; do
+    pid=$(claude_pid_in_pane "$pane" || true)
+    [ -z "$pid" ] || stop_claude "$pid"
+  done < <(tmux list-panes -t "$win" -F '#{pane_id}' 2>/dev/null)
+  release_roles <<<"$sids"
+  tmux kill-window -t "$win" 2>/dev/null || true
+}
+
+# Internal, run by cmd_close in a background helper Herdr tab (Herdr has no run-shell).
+cmd_close_herdr_exec() {
+  local term="$1" pid sids=""
+  log "close herdr exec: terminal=$term"
+  pid=$(claude_pid_in_pane "$term" || true)
+  if [ -n "$pid" ]; then
+    sids=$(session_field_of_pid "$pid" sessionId || true)
+    stop_claude "$pid"
+  fi
+  release_roles <<<"$sids"
+  "$(term_bin)" kill "$term" 2>/dev/null || true
+  "$(term_bin)" kill "$HC_TERMINAL_ID"
+}
+
+cmd_close() {
+  require_git_root
+  local force=false del=false
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      -h|--help) usage 0 ;;
+      -d) del=true ;;
+      -f) force=true ;;
+      *) die "unknown option for close: $1" ;;
+    esac
+    shift
+  done
+
+  local top; top=$(git rev-parse --show-toplevel 2>/dev/null || true)
+  if [[ "$top" == "$GIT_ROOT/worktree/"* ]]; then
+    echo "In worktree $top: closing it with 'wt rm -y'"
+    if $force; then cmd_rm -y -f; else cmd_rm -y; fi
+    return
+  fi
+  [ "$top" = "$GIT_ROOT" ] || die "not in the main checkout or a wt worktree: $top"
+  cd "$GIT_ROOT"
+
+  if ! $force; then
+    local dirty; dirty=$(git status --porcelain)
+    [ -z "$dirty" ] || die "uncommitted or untracked files, nothing closed (commit them, or 'wt close -f'):"$'\n'"$dirty"
+  fi
+
+  local def; def=$(default_branch) || die "no master/main branch found"
+  timeout 20 git fetch --quiet origin 2>/dev/null \
+    || echo "Warning: git fetch origin failed; the merge check and pull use the last fetched refs"
+
+  local branch; branch=$(git symbolic-ref --quiet --short HEAD 2>/dev/null || true)
+  log "close: root=$GIT_ROOT branch=${branch:-<detached>} def=$def del=$del force=$force"
+  if [ "$branch" != "$def" ]; then
+    git checkout --quiet "$def" || die "checkout $def failed, nothing closed"
+    echo "Checked out $def (was ${branch:-a detached HEAD})"
+  fi
+  if timeout 60 git pull --quiet --ff-only origin "$def" 2>/dev/null; then
+    echo "$def is at $(git log -1 --format='%h %s')"
+  else
+    echo "Warning: git pull --ff-only failed; $def left at $(git rev-parse --short HEAD)"
+  fi
+
+  if $del && [ -n "$branch" ] && [ "$branch" != "$def" ]; then
+    local merged
+    if merged=$(merged_into "$branch"); then
+      git branch -D "$branch" >/dev/null && echo "Deleted branch $branch (merged into $merged)"
+    else
+      echo "Kept branch $branch: not merged into $def (a squash merge does not count)"
+    fi
+  fi
+
+  if in_herdr; then
+    "$(term_bin)" new-tab --name wt-close --cwd "$GIT_ROOT" \
+      "$(printf '%q __close-herdr %q' "$(readlink -f "$0")" "$HC_TERMINAL_ID")" >/dev/null \
+      || die "could not open the Herdr helper tab: claude left running, exit it yourself"
+    echo "Stopping claude and closing this Herdr tab. This session ends now."
+    return 0
+  fi
+  if [ -z "${TMUX:-}" ] || [ -z "${TMUX_PANE:-}" ]; then
+    echo "Not in tmux or Herdr: exit claude yourself."
+    return 0
+  fi
+  local win; win=$(tmux display -p -t "$TMUX_PANE" '#{window_id}')
+  echo "Stopping claude and closing this tmux window. This session ends now."
+  local self; self=$(readlink -f "$0")
+  tmux run-shell -b "$(printf '%q __close %q' "$self" "$win")"
+}
+
+# --- main ---
+
+case "${1:-}" in
+  new)       shift; cmd_new "$@" ;;
+  here)      shift; cmd_here "$@" ;;
+  restart)   shift; cmd_restart "$@" ;;
+  switch)    shift; cmd_switch "$@" ;;
+  sleep)     shift; cmd_sleep "$@" ;;
+  reorder)   shift; cmd_reorder "$@" ;;
+  __respawn) shift; cmd_respawn_exec "$@" ;;
+  __claude-pid) shift; claude_pid_in_pane "$@" ;;
+  __stop)    shift; stop_claude "$1" ;;
+  move)      shift; cmd_move "$@" ;;
+  __move-stop) shift; cmd_move_stop_exec "$@" ;;
+  rm)        shift; cmd_rm "$@" ;;
+  __rm)      shift; cmd_rm_exec "$@" ;;
+  __rm-herdr) shift; cmd_rm_herdr_exec "$@" ;;
+  close)     shift; cmd_close "$@" ;;
+  __close)   shift; cmd_close_exec "$@" ;;
+  __close-herdr) shift; cmd_close_herdr_exec "$@" ;;
+  ls)        git worktree list ;;
+  -h|--help) usage 0 ;;
+  "")        usage 0 ;;
+  *)         die "unknown command: $1 (run 'wt -h' for help)" ;;
+esac

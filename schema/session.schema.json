@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$ref": "#/$defs/FeedEntry",
+  "$defs": {
+    "FeedContext": {
+      "properties": {
+        "percent": {
+          "type": "number"
+        },
+        "window": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "percent",
+        "window"
+      ]
+    },
+    "FeedEntry": {
+      "properties": {
+        "v": {
+          "type": "integer"
+        },
+        "sessionId": {
+          "type": "string"
+        },
+        "paneId": {
+          "type": "string"
+        },
+        "surface": {
+          "type": "string"
+        },
+        "hcTerminal": {
+          "type": "string"
+        },
+        "cwd": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "asked": {
+          "type": "boolean"
+        },
+        "auth": {
+          "type": "string"
+        },
+        "verb": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "effort": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "waitingOn": {
+          "type": "string"
+        },
+        "tool": {
+          "$ref": "#/$defs/FeedTool"
+        },
+        "context": {
+          "$ref": "#/$defs/FeedContext"
+        },
+        "costUsd": {
+          "type": "number"
+        },
+        "measuredAt": {
+          "type": "integer"
+        },
+        "updatedAt": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "v",
+        "sessionId",
+        "paneId",
+        "surface",
+        "hcTerminal",
+        "cwd",
+        "status",
+        "asked",
+        "auth",
+        "verb",
+        "model",
+        "effort",
+        "title",
+        "waitingOn",
+        "tool",
+        "context",
+        "costUsd",
+        "measuredAt",
+        "updatedAt"
+      ]
+    },
+    "FeedTool": {
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        },
+        "subagentType": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "name",
+        "target",
+        "subagentType"
+      ]
+    }
+  }
+}

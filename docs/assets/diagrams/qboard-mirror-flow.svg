@@ -1,0 +1,70 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 340" width="540" height="340" role="img" aria-labelledby="t d">
+  <title id="t">qboard mirror: a leader session shows its followers' open questions and sends answers back through an inbox file</title>
+  <desc id="d">Every 30 seconds the leader's mod lists the qrole member files to find live followers of its group. Every 2 seconds it stats each follower's board file and re-reads it on change, drawing the open questions as follower cards. A press on a follower card appends one JSON line to the follower's inbox file. Every 2 seconds the follower's mod reads the complete inbox lines past its saved inboxDone count and submits each as a prompt to its own Claude, which records the answer on the follower board. No process runs on any tick; everything is a file read.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+  <style>
+    .box { fill: #f4f6fa; stroke: #4a5568; stroke-width: 1.2; }
+    .hot { fill: #e8f0fe; stroke: #2b6cb0; stroke-width: 1.6; }
+    .file { fill: #fdf6e3; stroke: #b7791f; stroke-width: 1.2; }
+    .name { font: 600 13px -apple-system, Segoe UI, sans-serif; fill: #1a202c; }
+    .sub { font: 11px -apple-system, Segoe UI, sans-serif; fill: #4a5568; }
+    .lbl { font: 11px ui-monospace, Menlo, monospace; fill: #2d3748; }
+    .ln { fill: none; stroke: #4a5568; stroke-width: 1.3; }
+    .dash { stroke-dasharray: 4 3; }
+    .head { fill: #4a5568; }
+    @media (prefers-color-scheme: dark) {
+      .box { fill: #1f2630; stroke: #a0aec0; }
+      .hot { fill: #1c2b44; stroke: #63b3ed; }
+      .file { fill: #2d2614; stroke: #d69e2e; }
+      .name { fill: #edf2f7; }
+      .sub { fill: #a0aec0; }
+      .lbl { fill: #e2e8f0; }
+      .ln { stroke: #a0aec0; }
+      .head { fill: #a0aec0; }
+    }
+  </style>
+
+  <rect class="hot" x="20" y="120" width="150" height="64" rx="4"/>
+  <text class="name" x="95" y="145" text-anchor="middle">leader qboard mod</text>
+  <text class="sub" x="95" y="163" text-anchor="middle">pane: followers section</text>
+
+  <rect class="hot" x="370" y="120" width="150" height="64" rx="4"/>
+  <text class="name" x="445" y="145" text-anchor="middle">follower qboard mod</text>
+  <text class="sub" x="445" y="163" text-anchor="middle">applies inbox lines</text>
+
+  <rect class="file" x="195" y="20" width="150" height="52" rx="4"/>
+  <text class="name" x="270" y="42" text-anchor="middle">qrole members</text>
+  <text class="sub" x="270" y="60" text-anchor="middle">&lt;sid&gt;.json: role, group</text>
+
+  <rect class="file" x="195" y="110" width="150" height="52" rx="4"/>
+  <text class="name" x="270" y="132" text-anchor="middle">follower board</text>
+  <text class="sub" x="270" y="150" text-anchor="middle">&lt;sid&gt;.json</text>
+
+  <rect class="file" x="195" y="200" width="150" height="52" rx="4"/>
+  <text class="name" x="270" y="222" text-anchor="middle">follower inbox</text>
+  <text class="sub" x="270" y="240" text-anchor="middle">&lt;sid&gt;.inbox.jsonl</text>
+
+  <rect class="box" x="370" y="270" width="150" height="52" rx="4"/>
+  <text class="name" x="445" y="292" text-anchor="middle">follower Claude</text>
+  <text class="sub" x="445" y="310" text-anchor="middle">gets "Q7 2 (Hold)"</text>
+
+  <path class="ln dash" d="M95,120 L95,46 L193,46" marker-end="url(#a)"/>
+  <text class="lbl" x="100" y="40">list, 30 s</text>
+
+  <path class="ln" d="M370,140 L347,140" marker-end="url(#a)"/>
+  <text class="lbl" x="372" y="112">writes</text>
+
+  <path class="ln dash" d="M195,136 L172,136" marker-end="url(#a)"/>
+  <text class="lbl" x="270" y="98" text-anchor="middle">leader: stat 2 s, read on change</text>
+
+  <path class="ln" d="M95,184 L95,226 L193,226" marker-end="url(#a)"/>
+  <text class="lbl" x="100" y="216">press: +1 line</text>
+
+  <path class="ln dash" d="M345,226 L445,226 L445,186" marker-end="url(#a)"/>
+  <text class="lbl" x="350" y="216">lines past inboxDone, 2 s</text>
+
+  <path class="ln" d="M495,184 L495,268" marker-end="url(#a)"/>
+  <text class="lbl" x="452" y="258" text-anchor="end">submit</text>
+</svg>

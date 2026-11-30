@@ -1,0 +1,21 @@
+flowchart TB
+  MD["Claude<br/><small>mcp__qboard__panel view + data</small>"]
+  TK["Skill script<br/><small>qflow panel send, inbox line</small>"]
+  M["qboard Claude mod<br/><small>data key merge, 16 KB cap, history</small>"]
+  B["board file sid.json<br/><small>panel.view, panel.data, panel.history</small>"]
+  RG["qrole member + group files<br/><small>followers, only for needs followers</small>"]
+  R["views/index.js VIEWS<br/><small>one copy per mod, kit.js byte-equal</small>"]
+  HQ["qheader<br/><small>chips + header rows, max 2</small>"]
+  HS["qboard side panel<br/><small>side block, then sections</small>"]
+  FB["sections fallback<br/><small>unknown view or a view that throws</small>"]
+  MD -- "tool call" --> M
+  TK -- "polled every 2s" --> M
+  M -- "writes" --> B
+  B -- "watchFolder" --> HQ
+  B -- "watchFolder" --> HS
+  RG -- "ui.followers" --> HQ
+  RG -- "ui.followers" --> HS
+  R -- "VIEWS name" --> HQ
+  R -- "VIEWS name" --> HS
+  HQ -- "no view" --> FB
+  HS -- "no view" --> FB

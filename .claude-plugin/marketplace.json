@@ -14,7 +14,7 @@
     },
     {
       "name": "qboard",
-      "description": "Question board: Claude puts open questions on a side pane with stable Q<n> ids, you answer with a click or Q<n> <option>",
+      "description": "Question board: Claude puts open questions on it, the user answers with Q<n> ids",
       "source": "./claude/mods/qboard",
       "category": "productivity"
     },
@@ -22,6 +22,18 @@
       "name": "sidebar",
       "description": "Shows every live Claude Code session as a card in a side pane, with an optional tmux jump",
       "source": "./claude/mods/sidebar",
+      "category": "productivity"
+    },
+    {
+      "name": "qdesk",
+      "description": "Desktop app helpers: context meter in the footer and above the prompt",
+      "source": "./claude/mods/qdesk",
+      "category": "productivity"
+    },
+    {
+      "name": "sidebar-feed",
+      "description": "Publishes this session's live state (pane, status, current tool, spinner verb, context usage) to ~/.local/state/tmux-sidebar/session/<session-id>.json for sidebar-go (v 1, with the auth kind). Asks haiku for the card title",
+      "source": "./claude/mods/sidebar-feed",
       "category": "productivity"
     }
   ]

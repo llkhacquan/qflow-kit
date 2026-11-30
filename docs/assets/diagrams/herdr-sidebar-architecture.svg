@@ -1,0 +1,113 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1370.583 400.5" width="1370.583" height="400.5">
+<style>svg{--bg:#ffffff;--fg:#1b1f27;--line:#9aa1ab;--accent:#2f5fa7} @media (prefers-color-scheme: dark){svg{--bg:#191d25;--fg:#e3e7ee;--line:#6b717b;--accent:#8fb3ee}}</style>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap');
+  text { font-family: 'Inter', system-ui, sans-serif; }
+  svg {
+    /* Derived from --bg and --fg (overridable via --line, --accent, etc.) */
+    --_text:          var(--fg);
+    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
+    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
+    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
+    --_line:          var(--line, color-mix(in srgb, var(--fg) 50%, var(--bg)));
+    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
+    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
+    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
+    --_group-fill:    var(--bg);
+    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --_inner-stroke:  color-mix(in srgb, var(--fg) 12%, var(--bg));
+    --_key-badge:     color-mix(in srgb, var(--fg) 10%, var(--bg));
+  }
+</style>
+<defs>
+  <marker id="arrowhead" markerWidth="8" markerHeight="5" refX="7" refY="2.5" orient="auto">
+    <polygon points="0 0, 8 2.5, 0 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+  <marker id="arrowhead-start" markerWidth="8" markerHeight="5" refX="1" refY="2.5" orient="auto-start-reverse">
+    <polygon points="8 0, 0 2.5, 8 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+</defs>
+<polyline class="edge" data-from="hc" data-to="feedplug" data-style="dotted" data-arrow-start="false" data-arrow-end="true" data-label="env" points="255.3439999999999,87.71666666666664 291.34399999999994,87.71666666666664 291.34399999999994,66.9 378.81399999999996,66.9" fill="none" stroke="var(--_line)" stroke-width="1" stroke-dasharray="4 4" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="feedplug" data-to="sess" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="writes" points="563.7769999999999,66.9 697.939,66.9" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="daemon" data-to="snap" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="writes" points="667.7239999999998,170 787.8459999999999,170" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="hc" data-to="live" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="255.3439999999999,111.2833333333333 314.12099999999975,111.2833333333333 314.12099999999975,132.1 326.12099999999975,132.1" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="live" data-to="mod" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="465.1419999999998,132.1 1141.627,132.1 1141.627,161.03333333333333 1165.627,161.03333333333333" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="sess" data-to="mod" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="watchFolder + readTextFile" points="953.2969999999999,66.9 1153.627,66.9 1153.627,152.06666666666666 1165.627,152.06666666666666" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="role" data-to="mod" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="watchFolder, shown sids only" points="947.6149999999999,251.8 1141.627,251.8 1141.627,178.96666666666667 1165.627,178.96666666666667" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="board" data-to="mod" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="watchFolder, shown sids only" points="937.2409999999999,333.6 1153.627,333.6 1153.627,187.93333333333334 1165.627,187.93333333333334" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="snap" data-to="mod" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="readTextFile every 5s" points="940.2049999999999,170 1165.627,170" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<g class="edge-label" data-from="hc" data-to="feedplug" data-label="env">
+  <rect x="299.34399999999994" y="50.90000000000001" width="35.47" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="317.07899999999995" y="66.05000000000001" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">env</text>
+</g>
+<g class="edge-label" data-from="feedplug" data-to="sess" data-label="writes">
+  <rect x="607.7769999999999" y="50.90000000000001" width="46.162" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="630.858" y="66.05000000000001" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">writes</text>
+</g>
+<g class="edge-label" data-from="daemon" data-to="snap" data-label="writes">
+  <rect x="711.7239999999998" y="154" width="46.162" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="734.8049999999998" y="169.15" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">writes</text>
+</g>
+<g class="edge-label" data-from="sess" data-to="mod" data-label="watchFolder + readTextFile">
+  <rect x="997.297" y="50.90000000000001" width="148.33" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="1071.462" y="66.05000000000001" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">watchFolder + readTextFile</text>
+</g>
+<g class="edge-label" data-from="role" data-to="mod" data-label="watchFolder, shown sids only">
+  <rect x="977.5749999999999" y="235.8" width="156.052" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="1055.6009999999999" y="250.95000000000002" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">watchFolder, shown sids only</text>
+</g>
+<g class="edge-label" data-from="board" data-to="mod" data-label="watchFolder, shown sids only">
+  <rect x="989.5749999999999" y="317.6" width="156.052" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="1067.6009999999999" y="332.75" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">watchFolder, shown sids only</text>
+</g>
+<g class="edge-label" data-from="snap" data-to="mod" data-label="readTextFile every 5s">
+  <rect x="998.2449999999999" y="154" width="123.38200000000003" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="1059.936" y="169.15" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">readTextFile every 5s</text>
+</g>
+<g class="node" data-id="feedplug" data-label="sidebar-feed plugin
+(in each Claude session)" data-shape="rectangle">
+  <rect x="378.81399999999996" y="40" width="184.96299999999997" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="471.29549999999995" y="66.9" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="471.29549999999995" dy="-3.9000000000000012">sidebar-feed plugin</tspan><tspan x="471.29549999999995" dy="16.900000000000002">(in each Claude session)</tspan></text>
+</g>
+<g class="node" data-id="daemon" data-label="sidebar-go daemon
+qflow serve" data-shape="rectangle">
+  <rect x="513.1419999999998" y="143.1" width="154.582" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="590.4329999999998" y="170" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="590.4329999999998" dy="-3.9000000000000012">sidebar-go daemon</tspan><tspan x="590.4329999999998" dy="16.900000000000002">qflow serve</tspan></text>
+</g>
+<g class="node" data-id="hc" data-label="herdr-core
+terminals, HC_TERMINAL_ID,
+OSC 7501 status" data-shape="rectangle">
+  <rect x="40" y="64.14999999999998" width="215.3439999999999" height="70.7" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="147.67199999999997" y="99.49999999999997" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="147.67199999999997" dy="-12.350000000000001">herdr-core</tspan><tspan x="147.67199999999997" dy="16.900000000000002">terminals, HC_TERMINAL_ID,</tspan><tspan x="147.67199999999997" dy="16.900000000000002">OSC 7501 status</tspan></text>
+</g>
+<g class="node" data-id="sess" data-label="session/&lt;sid&gt;.json
+model, context, verb, tool, hcTerminal" data-shape="rectangle">
+  <rect x="697.939" y="40" width="255.35799999999995" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="825.6179999999999" y="66.9" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="825.6179999999999" dy="-3.9000000000000012">session/&lt;sid&gt;.json</tspan><tspan x="825.6179999999999" dy="16.900000000000002">model, context, verb, tool, hcTerminal</tspan></text>
+</g>
+<g class="node" data-id="snap" data-label="snapshot.json
+usage 7d/30d, auth" data-shape="rectangle">
+  <rect x="787.8459999999999" y="143.1" width="152.359" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="864.0254999999999" y="170" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="864.0254999999999" dy="-3.9000000000000012">snapshot.json</tspan><tspan x="864.0254999999999" dy="16.900000000000002">usage 7d/30d, auth</tspan></text>
+</g>
+<g class="node" data-id="role" data-label="qrole groups/*.json
+members/&lt;sid&gt;.json" data-shape="rectangle">
+  <rect x="787.8459999999999" y="224.89999999999998" width="159.769" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="867.7304999999999" y="251.79999999999998" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="867.7304999999999" dy="-3.9000000000000012">qrole groups/*.json</tspan><tspan x="867.7304999999999" dy="16.900000000000002">members/&lt;sid&gt;.json</tspan></text>
+</g>
+<g class="node" data-id="board" data-label="qboard/&lt;sid&gt;.json
+open questions" data-shape="rectangle">
+  <rect x="787.8459999999999" y="306.7" width="149.395" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="862.5434999999999" y="333.59999999999997" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="862.5434999999999" dy="-3.9000000000000012">qboard/&lt;sid&gt;.json</tspan><tspan x="862.5434999999999" dy="16.900000000000002">open questions</tspan></text>
+</g>
+<g class="node" data-id="live" data-label="herdr module
+agents(), panes()" data-shape="rectangle">
+  <rect x="326.12099999999975" y="105.19999999999999" width="139.02100000000002" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="395.63149999999973" y="132.1" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="395.63149999999973" dy="-3.9000000000000012">herdr module</tspan><tspan x="395.63149999999973" dy="16.900000000000002">agents(), panes()</tspan></text>
+</g>
+<g class="node" data-id="mod" data-label="qsidebar mod
+cards, groups, footer" data-shape="rectangle">
+  <rect x="1165.627" y="143.1" width="164.95600000000002" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1248.105" y="170" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="1248.105" dy="-3.9000000000000012">qsidebar mod</tspan><tspan x="1248.105" dy="16.900000000000002">cards, groups, footer</tspan></text>
+</g>
+</svg>

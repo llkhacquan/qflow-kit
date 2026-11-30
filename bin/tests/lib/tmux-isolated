@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Usage: tmux-isolated <cmd> [args...]; contract in docs/scripts.md
+set -uo pipefail
+
+[ -n "${QFLOW_TMUX_ISOLATED:-}" ] && exec "$@"
+real=$(command -v tmux) || QFLOW_TMUX_ISOLATED=1 exec "$@"
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+uid=$(id -u)
+
+canon_dir() {
+  local p=$1 rest='' d
+  until d=$(cd -P "$p" 2>/dev/null && pwd); do rest=/$(basename "$p")$rest p=$(dirname "$p"); done
+  echo "${d%/}$rest"
+}
+canon() { echo "$(canon_dir "$(dirname "$1")")/$(basename "$1")"; }
+
+live_socket=
+[ -n "${TMUX:-}" ] && live_socket=$(canon "${TMUX%%,*}")
+live_dir=$(canon "${TMUX_TMPDIR:-/tmp}/tmux-$uid")
+
+# /tmp, not $TMPDIR: a macOS $TMPDIR plus a socket name passes the 104-byte sun_path limit
+tmp=$(mktemp -d /tmp/qflow-tmux-test.XXXXXX) && root=$(cd "$tmp" && pwd -P) && [ -n "$root" ] &&
+  mkdir "$root/bin" && ln -s "$here/tmux-guard" "$root/bin/tmux" ||
+  { echo "tmux-isolated: cannot set up a private tmux dir" >&2; exit 1; }
+
+sweep() {
+  local s
+  for s in "$root/tmux-$uid"/*; do
+    [ -S "$s" ] && "$real" -S "$s" kill-server 2>/dev/null
+  done
+  if [ -s "$root/guard.log" ]; then
+    echo "tmux-isolated: the test tried to reach the live tmux server:" >&2
+    cat "$root/guard.log" >&2
+    rc=1
+  fi
+  rm -rf "$root"
+}
+
+export QFLOW_TMUX_ISOLATED=1 QFLOW_TMUX_REAL="$real" QFLOW_TMUX_GUARD_LOG="$root/guard.log"
+export QFLOW_TMUX_LIVE_DIR="$live_dir" QFLOW_TMUX_LIVE_SOCKET="$live_socket"
+export TMUX_TMPDIR="$root" TMUX_SIDEBAR_STATE_DIR="$root/tmux-sidebar" PATH="$root/bin:$PATH"
+unset TMUX TMUX_PANE
+
+trap 'rc=130; exit' INT
+trap 'rc=143; exit' TERM
+trap 'sweep; exit "$rc"' EXIT
+rc=0
+"$@" || rc=$?

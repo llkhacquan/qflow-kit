@@ -1,0 +1,724 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Card pet shadows</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&display=swap">
+<style>
+/* layout: one control bar, then a grid of animal rows x state columns; each tile is a mock terminal card */
+:root {
+  color-scheme: light;
+  --bg: #f3f2f8;
+  --surface: #ffffff;
+  --ink: #26243a;
+  --muted: #6b6884;
+  --line: #d9d6e8;
+  --accent: #6b5bd2;
+  --term: #1e1e2e;
+  --term-line: #313244;
+  --font-ui: "IBM Plex Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #15141f; --surface: #1d1c2a; --ink: #e6e3f5; --muted: #9a96b4; --line: #2e2c40; --accent: #a99bff;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #15141f; --surface: #1d1c2a; --ink: #e6e3f5; --muted: #9a96b4; --line: #2e2c40; --accent: #a99bff;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 var(--font-ui);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 28px 48px;
+}
+main { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; }
+h1 { margin: 0; font-size: 26px; text-wrap: balance; }
+p { margin: 0; max-width: 70ch; color: var(--muted); }
+.bar { display: flex; flex-wrap: wrap; gap: 18px; align-items: center; padding: 12px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+.bar label { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); }
+.bar select, .bar input { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 5px; padding: 3px 6px; }
+.bar :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.grid { display: grid; grid-template-columns: 110px repeat(3, minmax(0, 1fr)); gap: 12px; align-items: center; }
+.head { font: 600 11px/1 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.animal { font: 600 15px/1.3 var(--font-ui); }
+.animal small { display: block; font-weight: 400; font-size: 12px; color: var(--muted); }
+.tile { min-width: 0; background: var(--term); border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 10px; }
+.zoom { width: 100%; height: auto; display: block; }
+.real { display: flex; gap: 10px; align-items: flex-end; }
+.real canvas { display: block; }
+.cap { font: 11px/1.4 var(--font-mono); color: #9399b2; }
+@media (max-width: 760px) {
+  .grid { grid-template-columns: minmax(0, 1fr); }
+  .head { display: none; }
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>Card pet shadows</h1>
+  <p>One-color shadow pets drawn as part of the card image. Big view is 3x; the card under it is real size: 38 cols, 16x34 px cells, pet in the body rows under the status, drawn at 90% so its feet clear the bottom border. Source art for sidebar-rust pixel pets: edit here, then run export-pets. Working runs at the engine's 10 fps cap with an 8-pose gallop (gathered, push-off, flight, landing). These are the Toon cat / Toon dog / Toon fox / Bunny / Bear / Duck / Plant presets, plus the hamster shown for the Pikachu preset. Bunny hops, bear lumbers, duck and plant have their own rigs. Asking tilts its head left and right with a ? beside it, on the same 10 fps clock. Idle sleeps with three z's rising from its head (24 frames over the 4.8 s loop). The real-size card has 3 body rows, so the pet takes the 2 rows under the status label.</p>
+  <div class="bar">
+    <label for="color">Color
+      <select id="color">
+        <option value="#b4befe">lavender (active line)</option>
+        <option value="#fab387">peach (working)</option>
+        <option value="#9399b2">grey</option>
+        <option value="#cdd6f4">near white</option>
+      </select>
+    </label>
+    <label for="motion">Motion
+      <select id="motion">
+        <option value="engine">engine: 10 fps, 8 poses</option>
+        <option value="smooth">smooth: 60 fps</option>
+        <option value="slow">slow-mo: 2 fps</option>
+      </select>
+    </label>
+    <label for="depth"><input id="depth" type="checkbox" checked> far legs a bit dimmer</label>
+  </div>
+  <div class="grid" id="grid">
+    <div></div><div class="head">working</div><div class="head">idle</div><div class="head">asking</div>
+  </div>
+</main>
+<script>
+"use strict";
+const W = 128, H = 102, GROUND = 99, TAU = Math.PI * 2;
+const CELL_W = 16, CELL_H = 34, CARD_COLS = 38;
+
+const SPECIES = {
+  cat: {
+    label: "Cat", note: "1 - round face, upright tail",
+    body: 40, backY: 52, hipR: 11, chestR: 11, tailLen: 30,
+    upper: 14, lower: 15, legW: 7,
+    head: { r: 17, dx: 13, dy: -15, snoutL: 0, snoutH: 0 },
+    ears: { kind: "point", h: 12, w: 13 },
+    tail: { pts: [[-6, -4], [-18, -8], [-22, -24], [-14, -32]], w: 7, bushy: false },
+    mouth: true,
+  },
+  dog: {
+    label: "Dog", note: "2 - floppy ears, button nose",
+    body: 42, backY: 52, hipR: 11, chestR: 12, tailLen: 22,
+    upper: 14, lower: 15, legW: 7,
+    head: { r: 16, dx: 14, dy: -14, snoutL: 7, snoutH: 12 },
+    ears: { kind: "flop", h: 17, w: 10 },
+    tail: { pts: [[-6, -6], [-14, -12], [-18, -22], [-14, -28]], w: 7, bushy: false },
+    mouth: false,
+  },
+  fox: {
+    label: "Fox", note: "3 - big ears, bushy tail",
+    body: 40, backY: 53, hipR: 10, chestR: 11, tailLen: 30,
+    upper: 14, lower: 15, legW: 6,
+    head: { r: 15, dx: 13, dy: -13, snoutL: 6, snoutH: 9, cheeks: "fox" },
+    ears: { kind: "point", h: 16, w: 14 },
+    tail: { pts: [[-6, -2], [-20, -2], [-30, -12], [-36, -26]], w: 18, bushy: true },
+    mouth: false,
+  },
+  bunny: {
+    label: "Bunny", note: "4 - long ears, hop gait",
+    gait: "hop", far: 0.03,
+    body: 38, backY: 56, hipR: 13, chestR: 10, tailLen: 0,
+    upper: 12, lower: 16, legW: 7,
+    head: { r: 15, dx: 13, dy: -12, snoutL: 0, snoutH: 0 },
+    ears: { kind: "long", h: 24, w: 9 },
+    tail: { kind: "puff", w: 13 },
+    mouth: true,
+  },
+  bear: {
+    label: "Bear", note: "5 - stocky, round ears, slow lumber",
+    gaitScale: 0.45, far: 0.5,
+    body: 44, backY: 60, hipR: 15, chestR: 16, tailLen: 0,
+    upper: 11, lower: 12, legW: 10,
+    head: { r: 16, dx: 15, dy: -9, snoutL: 7, snoutH: 11 },
+    ears: { kind: "round", h: 0, w: 11 },
+    tail: { kind: "puff", w: 8 },
+    mouth: false,
+  },
+  duck: {
+    label: "Duck", note: "6 - 2 legs, waddle, head under wing",
+    rig: "duck",
+  },
+  plant: {
+    label: "Plant", note: "7 - potted sprout, sway / droop / bud",
+    rig: "plant",
+  },
+  hamster: {
+    label: "Hamster", note: "8 - round, puffy cheeks, spark mark",
+    gaitScale: 0.6, far: 0.5,
+    body: 28, backY: 72, hipR: 16, chestR: 14, tailLen: 0,
+    upper: 7, lower: 8, legW: 6,
+    head: { r: 15, dx: 11, dy: -5, snoutL: 4, snoutH: 9, cheeks: "puff" },
+    ears: { kind: "round", h: 0, w: 8 },
+    tail: { kind: "none" },
+    mark: "spark",
+    mouth: true,
+  },
+};
+
+const add = (a, b) => [a[0] + b[0], a[1] + b[1]];
+const polar = (o, len, ang) => [o[0] + len * Math.sin(ang), o[1] + len * Math.cos(ang)];
+
+function bez(p, t) {
+  const u = 1 - t;
+  return [0, 1].map(i => u*u*u*p[0][i] + 3*u*u*t*p[1][i] + 3*u*t*t*p[2][i] + t*t*t*p[3][i]);
+}
+
+function taper(ctx, p, widthAt) {
+  const n = 24, left = [], right = [];
+  for (let i = 0; i <= n; i++) {
+    const t = i / n, a = bez(p, Math.max(0, t - 0.01)), b = bez(p, Math.min(1, t + 0.01));
+    const c = bez(p, t), dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
+    const w = widthAt(t) / 2, nx = -dy / l * w, ny = dx / l * w;
+    left.push([c[0] + nx, c[1] + ny]); right.push([c[0] - nx, c[1] - ny]);
+  }
+  ctx.beginPath();
+  left.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]));
+  right.reverse().forEach(q => ctx.lineTo(q[0], q[1]));
+  ctx.closePath(); ctx.fill();
+  disc(ctx, bez(p, 0), widthAt(0) / 2);
+  const r = widthAt(1) / 2;
+  if (r > 0.5) disc(ctx, bez(p, 1), r);
+}
+
+const tailWidth = t => t.bushy ? (u => t.w * Math.sin(Math.PI * (0.12 + 0.7 * u)) + 3) : (u => t.w * (1 - 0.35 * u));
+
+function seg(ctx, a, b, w) {
+  ctx.lineWidth = w; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+}
+function disc(ctx, c, r) { ctx.beginPath(); ctx.arc(c[0], c[1], Math.max(0, r), 0, TAU); ctx.fill(); }
+function ellipse(ctx, c, rx, ry, rot = 0) { ctx.beginPath(); ctx.ellipse(c[0], c[1], rx, ry, rot, 0, TAU); ctx.fill(); }
+
+// eyes and mouth are cut out of the shadow (tiny-skia: BlendMode::Clear), so the
+// terminal shows through them; the eye shine is shadow color put back inside the cut
+function cut(ctx, fn) {
+  ctx.save(); ctx.globalCompositeOperation = "destination-out"; fn(); ctx.restore();
+}
+
+function softEar(ctx, base, tip, w, lean) {
+  const l = [base[0] - w / 2, base[1] + 3], r = [base[0] + w / 2, base[1] + 3];
+  ctx.beginPath();
+  ctx.moveTo(l[0], l[1]);
+  ctx.quadraticCurveTo(l[0] + lean * 0.3, tip[1] + 4, tip[0], tip[1]);
+  ctx.quadraticCurveTo(r[0] + lean * 0.3, tip[1] + 4, r[0], r[1]);
+  ctx.closePath(); ctx.fill();
+}
+
+function eye(ctx, c, r, open) {
+  if (open) {
+    cut(ctx, () => disc(ctx, c, r));
+    disc(ctx, [c[0] + r * 0.35, c[1] - r * 0.35], r * 0.38);
+  } else {
+    cut(ctx, () => {
+      ctx.lineWidth = Math.max(1.4, r * 0.45); ctx.lineCap = "round";
+      ctx.beginPath(); ctx.arc(c[0], c[1] - r * 0.5, r, 0.2 * Math.PI, 0.8 * Math.PI); ctx.stroke();
+    });
+  }
+}
+
+function mouth(ctx, c, s) {
+  cut(ctx, () => {
+    ctx.lineWidth = Math.max(1.2, s * 0.35); ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.arc(c[0] - s, c[1], s, 0.1 * Math.PI, 0.9 * Math.PI);
+    ctx.moveTo(c[0] + 2 * s, c[1]);
+    ctx.arc(c[0] + s, c[1], s, 0.1 * Math.PI, 0.9 * Math.PI);
+    ctx.stroke();
+  });
+}
+
+// a small lightning bolt, cut out like the eyes
+function spark(ctx, c, s, rot = 0) {
+  const pts = [[0.25, -1], [-0.45, 0.1], [0, 0.1], [-0.25, 1], [0.45, -0.1], [0, -0.1]];
+  cut(ctx, () => {
+    ctx.save(); ctx.translate(c[0], c[1]); ctx.rotate(rot);
+    ctx.beginPath();
+    pts.forEach(([x, y], i) => i ? ctx.lineTo(x * s, y * s) : ctx.moveTo(x * s, y * s));
+    ctx.closePath(); ctx.fill(); ctx.restore();
+  });
+}
+
+function sideHead(ctx, sp, c) {
+  const h = sp.head, e = sp.ears;
+  if (e.kind === "flop") {
+    ellipse(ctx, [c[0] - h.r * 0.55, c[1] + h.r * 0.15], e.w * 0.6, e.h * 0.62, 0.35);
+  } else if (e.kind === "long") {
+    softEar(ctx, [c[0] - h.r * 0.35, c[1] - h.r * 0.55], [c[0] - h.r * 1.25, c[1] - h.r * 0.5 - e.h], e.w, -6);
+    softEar(ctx, [c[0] + h.r * 0.05, c[1] - h.r * 0.7], [c[0] - h.r * 0.55, c[1] - h.r * 0.7 - e.h], e.w, -4);
+  } else if (e.kind === "round") {
+    disc(ctx, [c[0] - h.r * 0.35, c[1] - h.r * 0.75], e.w / 2);
+  } else {
+    softEar(ctx, [c[0] - h.r * 0.45, c[1] - h.r * 0.6], [c[0] - h.r * 0.55, c[1] - h.r * 0.6 - e.h], e.w * 0.85, -2);
+    softEar(ctx, [c[0] + h.r * 0.25, c[1] - h.r * 0.7], [c[0] + h.r * 0.35, c[1] - h.r * 0.7 - e.h], e.w * 0.85, 2);
+  }
+  ellipse(ctx, c, h.r * 1.05, h.r * 0.95);
+  if (h.snoutL) ellipse(ctx, [c[0] + h.r * 0.8, c[1] + h.r * 0.3], h.snoutL * 0.7 + 3, h.snoutH / 2);
+  if (h.cheeks === "puff") ellipse(ctx, [c[0] + h.r * 0.35, c[1] + h.r * 0.45], h.r * 0.6, h.r * 0.5);
+  eye(ctx, [c[0] + h.r * 0.42, c[1] - h.r * 0.05], h.r * 0.2, true);
+  if (sp.mark === "spark") spark(ctx, [c[0] - h.r * 0.1, c[1] - h.r * 0.55], h.r * 0.28, 0.2);
+}
+
+function frontHead(ctx, sp, c, tilt, eyesOpen) {
+  const h = sp.head, e = sp.ears;
+  ctx.save();
+  ctx.translate(c[0], c[1]); ctx.rotate(tilt);
+  const o = [0, 0];
+  if (e.kind === "flop") {
+    ellipse(ctx, [-h.r * 0.95, h.r * 0.2], e.w * 0.55, e.h * 0.6, 0.25);
+    ellipse(ctx, [h.r * 0.95, h.r * 0.2], e.w * 0.55, e.h * 0.6, -0.25);
+  } else if (e.kind === "long" && !eyesOpen) {
+    ellipse(ctx, [-h.r * 1.05, h.r * 0.1], e.w * 0.6, e.h * 0.55, 0.5);
+    ellipse(ctx, [h.r * 1.05, h.r * 0.1], e.w * 0.6, e.h * 0.55, -0.5);
+  } else if (e.kind === "long") {
+    softEar(ctx, [-h.r * 0.4, -h.r * 0.6], [-h.r * 0.6, -h.r * 0.6 - e.h], e.w, -3);
+    softEar(ctx, [h.r * 0.4, -h.r * 0.6], [h.r * 0.75, -h.r * 0.6 - e.h * 0.92], e.w, 4);
+  } else if (e.kind === "round") {
+    disc(ctx, [-h.r * 0.75, -h.r * 0.7], e.w / 2);
+    disc(ctx, [h.r * 0.75, -h.r * 0.7], e.w / 2);
+  } else {
+    softEar(ctx, [-h.r * 0.55, -h.r * 0.55], [-h.r * 0.75, -h.r * 0.55 - e.h], e.w, -3);
+    softEar(ctx, [h.r * 0.55, -h.r * 0.55], [h.r * 0.75, -h.r * 0.55 - e.h], e.w, 3);
+  }
+  ellipse(ctx, o, h.r * 1.12, h.r * 0.95);
+  if (h.cheeks === "fox") {
+    ellipse(ctx, [-h.r * 0.8, h.r * 0.45], h.r * 0.5, h.r * 0.32, 0.5);
+    ellipse(ctx, [h.r * 0.8, h.r * 0.45], h.r * 0.5, h.r * 0.32, -0.5);
+  } else if (h.cheeks === "puff") {
+    ellipse(ctx, [-h.r * 0.75, h.r * 0.35], h.r * 0.55, h.r * 0.48);
+    ellipse(ctx, [h.r * 0.75, h.r * 0.35], h.r * 0.55, h.r * 0.48);
+  }
+  const er = h.r * 0.2;
+  eye(ctx, [-h.r * 0.42, -h.r * 0.05], er, eyesOpen);
+  eye(ctx, [h.r * 0.42, -h.r * 0.05], er, eyesOpen);
+  if (sp.mouth) mouth(ctx, [0, h.r * 0.38], h.r * 0.11);
+  else cut(ctx, () => ellipse(ctx, [0, h.r * 0.3], h.r * 0.14, h.r * 0.1));
+  if (sp.mark === "spark") spark(ctx, [0, -h.r * 0.6], h.r * 0.25);
+  ctx.restore();
+}
+
+// rotary gallop as 4 key poses (gathered, push-off, flight, landing), eased between.
+// angles: 0 = straight down, + = toward the head; hind = [thigh, shin, foot], front = [upper, lower]
+const GALLOP = [
+  { L: 0.72, arch: 9, pitch: -0.08, y: 3, tail: 1.35,
+    hind: [1.25, -0.2, 0.9], front: [-0.5, -1.7] },
+  { L: 0.95, arch: 4, pitch: 0.1, y: 0, tail: 1.2,
+    hind: [0.25, -0.85, 0.05], front: [0.9, -0.9] },
+  { L: 1.3, arch: -1, pitch: 0.04, y: -5, tail: 0.75,
+    hind: [-0.7, -1.45, -1.65], front: [1.35, 1.55] },
+  { L: 1.18, arch: 1, pitch: -0.14, y: -2, tail: 1.45,
+    hind: [-1.0, -1.8, -1.5], front: [0.35, 0.15] },
+];
+
+// bunny: both hind feet push together, front paws reach and catch the landing
+const HOP = [
+  { L: 0.72, arch: 10, pitch: 0.05, y: 4, tail: 1.2,
+    hind: [1.35, -0.35, 1.45], front: [-0.15, -0.35] },
+  { L: 0.95, arch: 4, pitch: 0.22, y: -2, tail: 1.2,
+    hind: [-0.35, -1.1, -1.45], front: [0.9, 0.7] },
+  { L: 1.2, arch: 0, pitch: 0.02, y: -9, tail: 1.2,
+    hind: [-0.95, -1.6, -1.6], front: [1.2, 1.3] },
+  { L: 0.95, arch: 4, pitch: -0.18, y: -1, tail: 1.2,
+    hind: [0.5, -0.55, 0.5], front: [0.1, -0.25] },
+];
+const GAITS = { gallop: GALLOP, hop: HOP };
+const STAND = { L: 1, arch: 3, pitch: 0, y: 0, tail: 1.2, hind: [0.3, -0.6, 0.05], front: [0.05, -0.05] };
+
+function poseAt(p, sp = {}) {
+  const keys = GAITS[sp.gait || "gallop"];
+  const n = keys.length, f = ((p % 1) + 1) % 1 * n, i = Math.floor(f), k = f - i;
+  const a = keys[i], b = keys[(i + 1) % n], e = 0.5 - 0.5 * Math.cos(Math.PI * k);
+  const mix = (x, y, u) => Array.isArray(x) ? x.map((v, j) => mix(v, y[j], u)) : x + (y - x) * u;
+  const s = sp.gaitScale ?? 1, out = {};
+  for (const key of Object.keys(a)) out[key] = mix(STAND[key], mix(a[key], b[key], e), s);
+  return out;
+}
+
+function runTail(ctx, sp, hip, q) {
+  const t = sp.tail;
+  if (t.kind === "none") return;
+  if (t.kind === "puff") { disc(ctx, [hip[0] - sp.hipR * 0.85, hip[1] - sp.hipR * 0.45], t.w / 2); return; }
+  const T = sp.tailLen, base = [hip[0] - 4, hip[1] - 3], ang = q.tail - (sp.tailDrop || 0);
+  const dir = [-Math.cos(ang), -Math.sin(ang)];
+  taper(ctx, [
+    base,
+    [base[0] - 9, base[1] - 1],
+    [base[0] + dir[0] * T * 0.7 - 4, base[1] + dir[1] * T * 0.7],
+    [base[0] + dir[0] * T + 3, base[1] + dir[1] * T - 2],
+  ], tailWidth(t));
+}
+
+function hindLeg(ctx, sp, joint, ang) {
+  const knee = polar(joint, sp.upper * 0.95, ang[0]);
+  const hock = polar(knee, sp.lower * 0.8, ang[1]);
+  const paw = polar(hock, sp.lower * 0.6, ang[2]);
+  seg(ctx, joint, knee, sp.legW + 4);
+  seg(ctx, knee, hock, sp.legW);
+  seg(ctx, hock, paw, sp.legW - 2);
+  disc(ctx, paw, sp.legW * 0.5);
+}
+
+function frontLeg(ctx, sp, joint, ang) {
+  const elbow = polar(joint, sp.upper, ang[0]);
+  const paw = polar(elbow, sp.lower * 1.05, ang[1]);
+  seg(ctx, joint, elbow, sp.legW + 1);
+  seg(ctx, elbow, paw, sp.legW - 2);
+  disc(ctx, paw, sp.legW * 0.5);
+}
+
+function drawRun(ctx, sp, p, depth) {
+  const q = poseAt(p, sp), far = poseAt(p + (sp.far ?? 0.07), sp);
+  const L = sp.body * q.L, cx = 60, cy = sp.backY + q.y;
+  const dx = Math.cos(q.pitch) * L / 2, dy = Math.sin(q.pitch) * L / 2;
+  const hip = [cx - dx, cy + dy], sh = [cx + dx, cy - dy];
+  const hipJ = [hip[0] + 2, hip[1] + 4], shJ = [sh[0] - 1, sh[1] + 6];
+
+  ctx.globalAlpha = depth ? 0.7 : 1;
+  hindLeg(ctx, sp, hipJ, far.hind);
+  frontLeg(ctx, sp, shJ, far.front);
+  ctx.globalAlpha = 1;
+
+  runTail(ctx, sp, hip, q);
+
+  const mid = [(hip[0] + sh[0]) / 2, (hip[1] + sh[1]) / 2 - q.arch];
+  ctx.beginPath();
+  ctx.moveTo(hip[0], hip[1] - sp.hipR);
+  ctx.quadraticCurveTo(mid[0], mid[1] - (sp.hipR + sp.chestR) / 2 - q.arch * 0.3, sh[0], sh[1] - sp.chestR);
+  ctx.lineTo(sh[0], sh[1] + sp.chestR);
+  ctx.quadraticCurveTo(mid[0], mid[1] + (sp.hipR + sp.chestR) / 2 - 3, hip[0], hip[1] + sp.hipR);
+  ctx.closePath(); ctx.fill();
+  disc(ctx, hip, sp.hipR); disc(ctx, sh, sp.chestR);
+
+  hindLeg(ctx, sp, hipJ, q.hind);
+  frontLeg(ctx, sp, shJ, q.front);
+  sideHead(ctx, sp, [sh[0] + sp.head.dx, sh[1] + sp.head.dy - q.pitch * 10]);
+}
+
+// asking: sits facing out and tilts its head left, then right, holding each side
+function drawSit(ctx, sp, a) {
+  const haunch = [54, GROUND - 15], chest = [64, 66];
+  const t = sp.tail, sw = 3 * Math.sin(TAU * a * 2);
+  if (t.kind === "puff") disc(ctx, [haunch[0] - sp.hipR - 5, GROUND - 7], t.w / 2);
+  else if (t.kind !== "none") {
+    const k = Math.min(1, sp.tailLen / 30);
+    taper(ctx, [[haunch[0] - 4, GROUND - 4], [haunch[0] - 22 * k, GROUND - 1], [haunch[0] - 30 * k, GROUND - 14 * k + sw], [haunch[0] - 26 * k, GROUND - 28 * k + sw]], tailWidth(t));
+  }
+  ellipse(ctx, haunch, sp.hipR + 7, sp.hipR + 3);
+  ellipse(ctx, [chest[0], chest[1] + 8], sp.chestR + 1, sp.chestR + 12);
+  for (const dx of [-5, 5]) {
+    seg(ctx, [chest[0] + dx, chest[1] + 10], [chest[0] + dx, GROUND - 3], sp.legW);
+    ellipse(ctx, [chest[0] + dx, GROUND - 2], sp.legW * 0.62 + 1, 3);
+  }
+  const tilt = 0.32 * Math.max(-1, Math.min(1, 1.7 * Math.sin(TAU * a)));
+  frontHead(ctx, sp, [chest[0], chest[1] - sp.chestR - sp.head.r * 0.45], tilt, true);
+}
+
+// three z's rise from the head, growing then fading; staggered by a third of the loop
+// a ? beside the head, bobbing twice per loop
+function ask(ctx, a) {
+  const y = 2 * Math.sin(TAU * a * 2);
+  ctx.save(); ctx.lineWidth = 3.2; ctx.lineCap = "round";
+  ctx.beginPath(); ctx.arc(96, 16 + y, 6, Math.PI * 1.05, Math.PI * 2.35); ctx.quadraticCurveTo(96, 24 + y, 96, 28 + y); ctx.stroke();
+  disc(ctx, [96, 35 + y], 2);
+  ctx.restore();
+}
+
+function zzz(ctx, a) {
+  ctx.save();
+  ctx.lineCap = ctx.lineJoin = "round";
+  for (let i = 0; i < 3; i++) {
+    const u = (a + i / 3) % 1;
+    const x = 94 + 26 * u, y = 58 - 50 * u, h = 5 + 9 * u;
+    ctx.globalAlpha = Math.sin(Math.PI * u);
+    ctx.lineWidth = 1.2 + h * 0.18;
+    ctx.beginPath();
+    ctx.moveTo(x - h / 2, y - h / 2); ctx.lineTo(x + h / 2, y - h / 2);
+    ctx.lineTo(x - h / 2, y + h / 2); ctx.lineTo(x + h / 2, y + h / 2);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function drawSleep(ctx, sp, a) {
+  const c = [56, GROUND - 13];
+  const t = sp.tail;
+  ellipse(ctx, c, 34, 14);
+  ellipse(ctx, [c[0] - 10, c[1] - 5], 22, 12);
+  if (t.kind === "puff") disc(ctx, [c[0] - 33, c[1] - 2], t.w / 2);
+  else if (t.kind !== "none") taper(ctx, [[c[0] - 30, c[1] + 2], [c[0] - 28, GROUND + 1], [c[0] + 18, GROUND + 1], [c[0] + 40, GROUND - 6]], u => tailWidth(t)(u) * 0.75);
+  ellipse(ctx, [c[0] + 24, GROUND - 3], 12, 4);
+  frontHead(ctx, sp, [c[0] + 26, c[1] - 8], 0.22, false);
+  zzz(ctx, a);
+}
+
+function webFoot(ctx, f, dir) {
+  ctx.beginPath();
+  ctx.moveTo(f[0] - 3 * dir, f[1] - 3);
+  ctx.lineTo(f[0] + 9 * dir, f[1] - 1);
+  ctx.lineTo(f[0] + 8 * dir, f[1] + 1.5);
+  ctx.lineTo(f[0] - 3 * dir, f[1] + 1.5);
+  ctx.closePath(); ctx.fill();
+}
+
+function duckTail(ctx, at) {
+  ctx.beginPath();
+  ctx.moveTo(at[0] + 8, at[1] - 4);
+  ctx.quadraticCurveTo(at[0] - 6, at[1] - 4, at[0] - 10, at[1] - 14);
+  ctx.quadraticCurveTo(at[0] - 2, at[1] + 2, at[0] + 10, at[1] + 8);
+  ctx.closePath(); ctx.fill();
+}
+
+// waddle: feet alternate, body rocks onto the planted foot, wings flick on each step
+function duckRun(ctx, sp, p, depth) {
+  const s = Math.sin(TAU * p), bob = 2.5 * Math.abs(s);
+  ctx.save();
+  ctx.translate(58, GROUND); ctx.rotate(0.08 * s); ctx.translate(-58, -GROUND);
+  for (const [ph, near] of [[0.5, false], [0, true]]) {
+    const ls = Math.sin(TAU * (p + ph)), lift = Math.max(0, Math.cos(TAU * (p + ph))) * 5;
+    const foot = [56 + 8 * ls, GROUND - 2 - lift];
+    ctx.globalAlpha = !near && depth ? 0.7 : 1;
+    seg(ctx, [56, 80 - bob], foot, 4);
+    webFoot(ctx, foot, 1);
+  }
+  ctx.globalAlpha = 1;
+  const y = 68 - bob;
+  duckTail(ctx, [36, y - 2]);
+  ellipse(ctx, [58, y], 26, 15, -0.06);
+  seg(ctx, [74, y - 4], [80, y - 26], 13);
+  disc(ctx, [82, y - 30], 13);
+  ellipse(ctx, [97, y - 26], 9, 4, 0.1);
+  cut(ctx, () => { ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(89, y - 26); ctx.lineTo(105, y - 25); ctx.stroke(); });
+  eye(ctx, [86, y - 33], 2.7, true);
+  const flap = 0.1 + 0.35 * Math.max(0, -Math.cos(TAU * p * 2));
+  ctx.save(); ctx.translate(68, y - 4); ctx.rotate(-flap);
+  ellipse(ctx, [-13, -1], 15, 6.5);
+  cut(ctx, () => { ctx.lineWidth = 1.6; ctx.beginPath(); ctx.ellipse(-13, -1, 15, 6.5, 0, 0.15 * Math.PI, 0.95 * Math.PI); ctx.stroke(); });
+  ctx.restore();
+  ctx.restore();
+}
+
+// head turned back onto its back, bill under the wing
+function duckSleep(ctx, sp, a) {
+  const br = 0.8 * Math.sin(TAU * a);
+  duckTail(ctx, [32, 82]);
+  ellipse(ctx, [60, 84], 32, 14 + br);
+  ctx.save(); ctx.translate(56, 76 - br); ctx.rotate(0.12);
+  ellipse(ctx, [0, 0], 22, 8);
+  cut(ctx, () => { ctx.lineWidth = 1.6; ctx.beginPath(); ctx.ellipse(0, 0, 22, 8, 0, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke(); });
+  ctx.restore();
+  disc(ctx, [78, 68 - br], 12);
+  ellipse(ctx, [66, 74 - br], 7, 4, 0.5);
+  eye(ctx, [81, 66 - br], 2.8, false);
+  zzz(ctx, a);
+}
+
+function duckSit(ctx, sp, a) {
+  for (const x of [56, 72]) { seg(ctx, [x, 88], [x, GROUND - 2], 4); ellipse(ctx, [x, GROUND - 1], 7, 2.5); }
+  ellipse(ctx, [64, 76], 21, 19);
+  ellipse(ctx, [44, 76], 6, 12, 0.35); ellipse(ctx, [84, 76], 6, 12, -0.35);
+  const tilt = 0.3 * Math.max(-1, Math.min(1, 1.7 * Math.sin(TAU * a)));
+  ctx.save(); ctx.translate(64, 46); ctx.rotate(tilt);
+  disc(ctx, [0, 0], 15);
+  taper(ctx, [[-1, -13], [-2, -20], [4, -24], [6, -19]], u => 4 - 2 * u);
+  cut(ctx, () => ellipse(ctx, [0, 9], 11.5, 6));
+  ellipse(ctx, [0, 9.5], 10, 4.8);
+  eye(ctx, [-6, -3], 2.8, true); eye(ctx, [6, -3], 2.8, true);
+  ctx.restore();
+}
+
+const POT = [64, 98];
+function pot(ctx, eyesOpen) {
+  const [x, b] = POT;
+  ctx.beginPath();
+  ctx.moveTo(x - 16, b - 24); ctx.lineTo(x + 16, b - 24); ctx.lineTo(x + 12, b); ctx.lineTo(x - 12, b);
+  ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.roundRect(x - 20, b - 31, 40, 9, 2.5); ctx.fill();
+  eye(ctx, [x - 7, b - 13], 2.6, eyesOpen); eye(ctx, [x + 7, b - 13], 2.6, eyesOpen);
+  mouth(ctx, [x, b - 8], 1.6);
+}
+
+function leaf(ctx, at, ang, len) {
+  const c = [at[0] + Math.cos(ang) * len / 2, at[1] + Math.sin(ang) * len / 2];
+  ellipse(ctx, c, len / 2, len / 4.2, ang);
+}
+
+function stem(ctx, pts) { taper(ctx, pts, u => 4.5 - 1.5 * u); }
+
+// sways and grows a little on every beat, leaves flapping
+function plantRun(ctx, sp, p) {
+  const s = Math.sin(TAU * p), up = 2 * Math.abs(s);
+  ctx.save(); ctx.translate(0, -up * 0.6);
+  const top = [64 + 9 * s, 26 - up];
+  const pts = [[64, 68], [64, 54], [64 + 3 * s, 40], top];
+  stem(ctx, pts);
+  const m = bez(pts, 0.45);
+  leaf(ctx, m, Math.PI + 0.45 + 0.3 * s, 22);
+  leaf(ctx, m, -0.45 + 0.3 * s, 22);
+  leaf(ctx, top, Math.PI + 1.0 + 0.2 * s, 12);
+  leaf(ctx, top, -1.0 + 0.2 * s, 12);
+  pot(ctx, true);
+  ctx.restore();
+}
+
+function plantSleep(ctx, sp, a) {
+  const d = 2 * Math.sin(TAU * a);
+  const tip = [88, 50 + d];
+  const pts = [[64, 68], [63, 44], [80, 32 + d * 0.5], tip];
+  stem(ctx, pts);
+  const m = bez(pts, 0.35);
+  leaf(ctx, m, Math.PI - 0.7, 20);
+  leaf(ctx, m, 0.85, 18);
+  ellipse(ctx, [tip[0] + 1, tip[1] + 4], 4.5, 7, -0.3);
+  pot(ctx, false);
+  zzz(ctx, a);
+}
+
+// holds a closed bud up and tilts it left and right
+function plantSit(ctx, sp, a) {
+  const tilt = 0.25 * Math.max(-1, Math.min(1, 1.7 * Math.sin(TAU * a)));
+  ctx.save(); ctx.translate(64, 68); ctx.rotate(tilt); ctx.translate(-64, -68);
+  const pts = [[64, 68], [64, 52], [64, 38], [64, 30]];
+  stem(ctx, pts);
+  const m = bez(pts, 0.4);
+  leaf(ctx, m, Math.PI + 0.55, 20);
+  leaf(ctx, m, -0.55, 20);
+  ctx.beginPath();
+  ctx.moveTo(64, 32); ctx.quadraticCurveTo(54, 24, 64, 8); ctx.quadraticCurveTo(74, 24, 64, 32);
+  ctx.fill();
+  ctx.restore();
+  pot(ctx, true);
+}
+
+const RIGS = {
+  quad: { working: drawRun, idle: drawSleep, asking: drawSit },
+  duck: { working: duckRun, idle: duckSleep, asking: duckSit },
+  plant: { working: plantRun, idle: plantSleep, asking: plantSit },
+};
+
+function draw(ctx, kind, state, p, a, color, depth) {
+  const sp = SPECIES[kind];
+  ctx.fillStyle = ctx.strokeStyle = color;
+  RIGS[sp.rig || "quad"][state](ctx, sp, state === "working" ? p : a, depth);
+  if (state === "asking") ask(ctx, a);
+}
+
+function sized(canvas, cssW, cssH) {
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.round(cssW * dpr); canvas.height = Math.round(cssH * dpr);
+  canvas.style.width = cssW + "px"; canvas.style.height = cssH + "px";
+  return dpr;
+}
+
+const grid = document.getElementById("grid");
+const tiles = [];
+for (const kind of Object.keys(SPECIES)) {
+  const name = document.createElement("div");
+  name.className = "animal";
+  name.innerHTML = `${SPECIES[kind].label}<small>${SPECIES[kind].note}</small>`;
+  grid.appendChild(name);
+  for (const state of ["working", "idle", "asking"]) {
+    const tile = document.createElement("div");
+    tile.className = "tile";
+    const zoom = document.createElement("canvas");
+    zoom.className = "zoom"; zoom.width = W * 3; zoom.height = H * 3;
+    zoom.setAttribute("aria-label", `${SPECIES[kind].label} ${state}, 3x`);
+    const real = document.createElement("canvas");
+    real.setAttribute("aria-label", `${SPECIES[kind].label} ${state}, real size in a card`);
+    const row = document.createElement("div"); row.className = "real";
+    const cap = document.createElement("div"); cap.className = "cap"; cap.textContent = "real size";
+    row.append(real);
+    tile.append(zoom, row, cap);
+    grid.appendChild(tile);
+    tiles.push({ kind, state, zoom, real });
+  }
+}
+
+const ui = { color: document.getElementById("color"), motion: document.getElementById("motion"), depth: document.getElementById("depth") };
+
+function realWidth(tile) { return Math.min(CARD_COLS * CELL_W / 2, tile.zoom.parentElement.clientWidth - 20); }
+
+const ROW = CELL_H / 2, CARD_ROWS = 5;
+// pet box = body rows below the status row (2 on this 3-body-row card); drawn at PET_FIT so its feet clear the bottom border
+const PET_FIT = 0.9, PET_ROWS = 2;
+function paintCard(ctx, w, color) {
+  const top = ROW / 2, bot = (CARD_ROWS - 0.5) * ROW, r = 6;
+  ctx.strokeStyle = color; ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(1, top + r); ctx.quadraticCurveTo(1, top, 1 + r, top); ctx.lineTo(w - 1 - r, top);
+  ctx.quadraticCurveTo(w - 1, top, w - 1, top + r); ctx.lineTo(w - 1, bot - r);
+  ctx.quadraticCurveTo(w - 1, bot, w - 1 - r, bot); ctx.lineTo(1 + r, bot);
+  ctx.quadraticCurveTo(1, bot, 1, bot - r); ctx.closePath(); ctx.stroke();
+  ctx.fillStyle = "#1e1e2e"; ctx.fillRect(10, 0, 70, ROW);
+  ctx.fillStyle = "#e6e8ec"; ctx.font = "600 11px 'JetBrains Mono', monospace";
+  ctx.fillText("~/…/qflow", 14, 12);
+  ctx.fillStyle = "#a6adc8"; ctx.font = "11px 'JetBrains Mono', monospace";
+  ctx.fillText("fix pet placement", 10, ROW + 12);
+  ctx.fillStyle = "#fab387"; ctx.textAlign = "right";
+  ctx.fillText("kerfuffling \u25D0", w - 8, ROW + 12);
+  ctx.fillStyle = "#a6adc8"; ctx.textAlign = "left";
+  ctx.fillText("\u{E0A0} master · 2 unpushed", 10, 2 * ROW + 12);
+  ctx.fillText("Opus 5.5 · 12%", 10, 3 * ROW + 12);
+}
+
+function frame(now) {
+  const color = ui.color.value, depth = ui.depth.checked, motion = ui.motion.value;
+  const secs = now / 1000;
+  const p = motion === "smooth" ? (secs / 0.8) % 1
+    : motion === "slow" ? Math.floor(secs * 2) % 8 / 8
+    : Math.floor(secs * 10) % 8 / 8;
+  const a = motion === "smooth" ? (secs / 4.8) % 1
+    : motion === "slow" ? Math.floor(secs * 2) % 48 / 48
+    : Math.floor(secs * 10) % 48 / 48;
+  const st = (state) => state === "idle" && motion !== "smooth" ? Math.floor(a * EXPORT.sleep) / EXPORT.sleep : a;
+  for (const t of tiles) {
+    const z = t.zoom.getContext("2d");
+    z.setTransform(1, 0, 0, 1, 0, 0); z.clearRect(0, 0, t.zoom.width, t.zoom.height);
+    z.strokeStyle = "#313244"; z.lineWidth = 1;
+    for (let r = 1; r < 3; r++) { z.beginPath(); z.moveTo(0, r * CELL_H * 3); z.lineTo(W * 3, r * CELL_H * 3); z.stroke(); }
+    for (let col = 1; col < 8; col++) { z.beginPath(); z.moveTo(col * CELL_W * 3, 0); z.lineTo(col * CELL_W * 3, H * 3); z.stroke(); }
+    z.setTransform(3 * PET_FIT, 0, 0, 3 * PET_FIT, W * 3 * (1 - PET_FIT) / 2, 0);
+    draw(z, t.kind, t.state, p, st(t.state), color, depth);
+
+    const rw = realWidth(t), rh = CARD_ROWS * ROW;
+    const dpr = sized(t.real, rw, rh);
+    const r = t.real.getContext("2d");
+    r.setTransform(dpr, 0, 0, dpr, 0, 0);
+    r.clearRect(0, 0, rw, rh);
+    paintCard(r, rw, "#b4befe");
+    const s = PET_ROWS * ROW / H, k = s * PET_FIT * dpr;
+    r.setTransform(k, 0, 0, k, (rw - W * s - 8 + W * s * (1 - PET_FIT) / 2) * dpr, (CARD_ROWS - 1 - PET_ROWS) * ROW * dpr);
+    draw(r, t.kind, t.state, p, st(t.state), color, depth);
+  }
+  requestAnimationFrame(frame);
+}
+// ?export: every frame as a white 2x PNG (unit box 128x102 at scale 2), for export-pets
+const EXPORT = { run: 8, ask: 16, sleep: 24 };
+if (location.search.includes("export")) {
+  const out = {};
+  for (const kind of Object.keys(SPECIES)) {
+    for (const [anim, n] of Object.entries(EXPORT)) {
+      for (let i = 0; i < n; i++) {
+        const c = document.createElement("canvas");
+        c.width = W * 2; c.height = H * 2;
+        const x = c.getContext("2d");
+        x.setTransform(2, 0, 0, 2, 0, 0);
+        const state = anim === "run" ? "working" : anim === "ask" ? "asking" : "idle";
+        draw(x, kind, state, i / n, i / n, "#ffffff", true);
+        out[`toon-${kind}/${anim}-${i}`] = c.toDataURL("image/png");
+      }
+    }
+  }
+  const pre = document.createElement("pre");
+  pre.id = "export"; pre.textContent = JSON.stringify(out);
+  document.body.appendChild(pre);
+} else {
+  requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>

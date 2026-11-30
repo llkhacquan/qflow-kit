@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1009.6332499999999 814.1999999999999" width="1009.6332499999999" height="814.1999999999999">
+<style>svg{--bg:#ffffff;--fg:#1b1f27;--line:#9aa1ab;--accent:#2f5fa7} @media (prefers-color-scheme: dark){svg{--bg:#191d25;--fg:#e3e7ee;--line:#6b717b;--accent:#8fb3ee}}</style>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap');
+  text { font-family: 'Inter', system-ui, sans-serif; }
+  svg {
+    /* Derived from --bg and --fg (overridable via --line, --accent, etc.) */
+    --_text:          var(--fg);
+    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
+    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
+    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
+    --_line:          var(--line, color-mix(in srgb, var(--fg) 50%, var(--bg)));
+    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
+    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
+    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
+    --_group-fill:    var(--bg);
+    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --_inner-stroke:  color-mix(in srgb, var(--fg) 12%, var(--bg));
+    --_key-badge:     color-mix(in srgb, var(--fg) 10%, var(--bg));
+  }
+</style>
+<defs>
+  <marker id="arrowhead" markerWidth="8" markerHeight="5" refX="7" refY="2.5" orient="auto">
+    <polygon points="0 0, 8 2.5, 0 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+  <marker id="arrowhead-start" markerWidth="8" markerHeight="5" refX="1" refY="2.5" orient="auto-start-reverse">
+    <polygon points="8 0, 0 2.5, 8 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+</defs>
+<polyline class="edge" data-from="MD" data-to="M" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="tool call" points="158.41649999999998,93.80000000000001 158.4165,198.1 241.7895833333333,198.1 241.7895833333333,210.1" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="TK" data-to="M" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="polled every 2s" points="404.3539999999999,93.80000000000001 404.3539999999999,198.1 320.98091666666664,198.1 320.98091666666664,210.1" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="M" data-to="B" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="writes" points="281.3852499999999,263.90000000000003 281.3852499999999,374.20000000000005" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="B" data-to="HQ" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="watchFolder" points="239.3195833333333,428.00000000000006 239.3195833333333,494.00000000000006 239.5965833333333,494.00000000000006 239.5965833333333,538.3000000000001 408.34499999999997,538.3000000000001 408.34499999999997,550.3000000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="B" data-to="HS" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="watchFolder" points="323.4509166666666,428.00000000000006 323.4509166666666,526.3000000000001 632.423,526.3000000000001 632.423,550.3000000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="RG" data-to="HQ" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="ui.followers" points="528.6345833333334,428.00000000000006 528.6345833333334,458.00000000000006 517.5552499999999,458.00000000000006 517.5552499999999,502.30000000000007 458.29075,502.30000000000007 458.29075,550.3000000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="RG" data-to="HS" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="ui.followers" points="608.3199166666666,428.00000000000006 608.3199166666666,458.00000000000006 619.12225,458.00000000000006 619.12225,502.30000000000007 678.6637499999999,502.30000000000007 678.6637499999999,550.3000000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="R" data-to="HQ" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="VIEWS name" points="809.2745833333332,428.00000000000006 809.2745833333332,470.00000000000006 808.8392499999999,470.00000000000006 808.8392499999999,514.3000000000001 508.2365,514.3000000000001 508.2365,550.3000000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="R" data-to="HS" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="VIEWS name" points="889.4539166666666,428.00000000000006 889.4539166666666,494.00000000000006 889.8892499999998,494.00000000000006 889.8892499999998,538.3000000000001 724.9045,538.3000000000001 724.9045,550.3000000000001" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="HQ" data-to="FB" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="no view" points="458.29075,604.1 458.29075,708.4 527.8935833333333,708.4 527.8935833333333,720.4" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="HS" data-to="FB" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="no view" points="678.6637499999999,604.1 678.6637499999999,708.4 609.0609166666666,708.4 609.0609166666666,720.4" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<g class="edge-label" data-from="MD" data-to="M" data-label="tool call">
+  <rect x="131.9165" y="136.8" width="52.696000000000005" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="158.26450000000003" y="151.95000000000002" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">tool call</text>
+</g>
+<g class="edge-label" data-from="TK" data-to="M" data-label="polled every 2s">
+  <rect x="358.8539999999999" y="136.8" width="90.11800000000002" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="403.91299999999995" y="151.95000000000002" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">polled every 2s</text>
+</g>
+<g class="edge-label" data-from="M" data-to="B" data-label="writes">
+  <rect x="257.8852499999999" y="306.90000000000003" width="46.162" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="280.96624999999995" y="322.05" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">writes</text>
+</g>
+<g class="edge-label" data-from="B" data-to="HQ" data-label="watchFolder">
+  <rect x="200.5965833333333" y="501.0000000000001" width="77.05000000000001" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="239.12158333333332" y="516.1500000000001" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">watchFolder</text>
+</g>
+<g class="edge-label" data-from="B" data-to="HS" data-label="watchFolder">
+  <rect x="284.45091666666667" y="477.00000000000006" width="77.05000000000001" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="322.97591666666665" y="492.15000000000003" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">watchFolder</text>
+</g>
+<g class="edge-label" data-from="RG" data-to="HQ" data-label="ui.followers">
+  <rect x="481.55524999999983" y="465.00000000000006" width="71.11" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="517.1102499999998" y="480.15000000000003" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">ui.followers</text>
+</g>
+<g class="edge-label" data-from="RG" data-to="HS" data-label="ui.followers">
+  <rect x="583.12225" y="465.00000000000006" width="71.11" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="618.67725" y="480.15000000000003" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">ui.followers</text>
+</g>
+<g class="edge-label" data-from="R" data-to="HQ" data-label="VIEWS name">
+  <rect x="769.8392499999999" y="477.00000000000006" width="77.05000000000001" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="808.3642499999999" y="492.15000000000003" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">VIEWS name</text>
+</g>
+<g class="edge-label" data-from="R" data-to="HS" data-label="VIEWS name">
+  <rect x="850.8892499999998" y="501.0000000000001" width="77.05000000000001" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="889.4142499999998" y="516.1500000000001" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">VIEWS name</text>
+</g>
+<g class="edge-label" data-from="HQ" data-to="FB" data-label="no view">
+  <rect x="431.79075" y="647.1" width="52.696" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="458.13875" y="662.25" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">no view</text>
+</g>
+<g class="edge-label" data-from="HS" data-to="FB" data-label="no view">
+  <rect x="652.1637499999999" y="647.1" width="52.696" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="678.5117499999999" y="662.25" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">no view</text>
+</g>
+<g class="node" data-id="MD" data-label="Claude
+mcp__qboard__panel view + data" data-shape="rectangle">
+  <rect x="40" y="40" width="236.83299999999997" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="158.41649999999998" y="66.9" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="158.41649999999998" dy="-3.9000000000000012">Claude</tspan><tspan x="158.41649999999998" dy="16.900000000000002">mcp__qboard__panel view + data</tspan></text>
+</g>
+<g class="node" data-id="TK" data-label="Skill script
+qflow panel send, inbox line" data-shape="rectangle">
+  <rect x="304.83299999999997" y="40" width="199.04199999999994" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="404.3539999999999" y="66.9" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="404.3539999999999" dy="-3.9000000000000012">Skill script</tspan><tspan x="404.3539999999999" dy="16.900000000000002">qflow panel send, inbox line</tspan></text>
+</g>
+<g class="node" data-id="M" data-label="qboard Claude mod
+data key merge, 16 KB cap, history" data-shape="rectangle">
+  <rect x="162.59824999999998" y="210.1" width="237.57399999999996" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="281.3852499999999" y="237" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="281.3852499999999" dy="-3.9000000000000012">qboard Claude mod</tspan><tspan x="281.3852499999999" dy="16.900000000000002">data key merge, 16 KB cap, history</tspan></text>
+</g>
+<g class="node" data-id="B" data-label="board file sid.json
+panel.view, panel.data, panel.history" data-shape="rectangle">
+  <rect x="155.18825" y="374.20000000000005" width="252.39399999999992" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="281.38525" y="401.1" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="281.38525" dy="-3.9000000000000012">board file sid.json</tspan><tspan x="281.38525" dy="16.900000000000002">panel.view, panel.data, panel.history</tspan></text>
+</g>
+<g class="node" data-id="RG" data-label="qrole member + group files
+followers, only for needs followers" data-shape="rectangle">
+  <rect x="448.94925" y="374.20000000000005" width="239.05599999999995" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="568.47725" y="401.1" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="568.47725" dy="-3.9000000000000012">qrole member + group files</tspan><tspan x="568.47725" dy="16.900000000000002">followers, only for needs followers</tspan></text>
+</g>
+<g class="node" data-id="R" data-label="views/index.js VIEWS
+one copy per mod, kit.js byte-equal" data-shape="rectangle">
+  <rect x="729.09525" y="374.20000000000005" width="240.53799999999993" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="849.36425" y="401.1" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="849.36425" dy="-3.9000000000000012">views/index.js VIEWS</tspan><tspan x="849.36425" dy="16.900000000000002">one copy per mod, kit.js byte-equal</tspan></text>
+</g>
+<g class="node" data-id="HQ" data-label="qheader
+chips + header rows, max 2" data-shape="rectangle">
+  <rect x="358.39925" y="550.3000000000001" width="199.783" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="458.29075" y="577.2" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="458.29075" dy="-3.9000000000000012">qheader</tspan><tspan x="458.29075" dy="16.900000000000002">chips + header rows, max 2</tspan></text>
+</g>
+<g class="node" data-id="HS" data-label="qboard side panel
+side block, then sections" data-shape="rectangle">
+  <rect x="586.18225" y="550.3000000000001" width="184.96299999999997" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="678.6637499999999" y="577.2" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="678.6637499999999" dy="-3.9000000000000012">qboard side panel</tspan><tspan x="678.6637499999999" dy="16.900000000000002">side block, then sections</tspan></text>
+</g>
+<g class="node" data-id="FB" data-label="sections fallback
+unknown view or a view that throws" data-shape="rectangle">
+  <rect x="446.72625" y="720.4" width="243.50199999999995" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="568.4772499999999" y="747.3" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="568.4772499999999" dy="-3.9000000000000012">sections fallback</tspan><tspan x="568.4772499999999" dy="16.900000000000002">unknown view or a view that throws</tspan></text>
+</g>
+</svg>

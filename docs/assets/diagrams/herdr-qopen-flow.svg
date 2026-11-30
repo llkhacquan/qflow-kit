@@ -1,0 +1,100 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 495.00625 1202.0169999999998" width="495.00625" height="1202.0169999999998">
+<style>svg{--bg:#ffffff;--fg:#1b1f27;--line:#9aa1ab;--accent:#2f5fa7} @media (prefers-color-scheme: dark){svg{--bg:#191d25;--fg:#e3e7ee;--line:#6b717b;--accent:#8fb3ee}}</style>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap');
+  text { font-family: 'Inter', system-ui, sans-serif; }
+  svg {
+    /* Derived from --bg and --fg (overridable via --line, --accent, etc.) */
+    --_text:          var(--fg);
+    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
+    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
+    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
+    --_line:          var(--line, color-mix(in srgb, var(--fg) 50%, var(--bg)));
+    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
+    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
+    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
+    --_group-fill:    var(--bg);
+    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --_inner-stroke:  color-mix(in srgb, var(--fg) 12%, var(--bg));
+    --_key-badge:     color-mix(in srgb, var(--fg) 10%, var(--bg));
+  }
+</style>
+<defs>
+  <marker id="arrowhead" markerWidth="8" markerHeight="5" refX="7" refY="2.5" orient="auto">
+    <polygon points="0 0, 8 2.5, 0 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+  <marker id="arrowhead-start" markerWidth="8" markerHeight="5" refX="1" refY="2.5" orient="auto-start-reverse">
+    <polygon points="8 0, 0 2.5, 8 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+</defs>
+<polyline class="edge" data-from="A" data-to="B" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="248.78124999999997,93.80000000000001 248.78124999999997,141.8" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="B" data-to="C" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="exec: fzf-url-copy.sh --herdr tN rows" points="248.78124999999997,195.60000000000002 248.78124999999997,311.90000000000003" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="C" data-to="D" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="yes: sessions/pid.json =&gt; transcript" points="214.69508333333332,482.3308333333334 214.69508333333332,552.417 146.931,552.417 146.93099999999998,632.717" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="C" data-to="E" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="no" points="282.8674166666667,482.3308333333333 282.8674166666667,552.417 350.63149999999996,552.417 350.63149999999996,632.717" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="D" data-to="F" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="146.93099999999998,686.5169999999999 146.93099999999998,710.5169999999999 248.78125,710.5169999999999 248.78125,734.5169999999999" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="E" data-to="F" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="350.63149999999996,686.5169999999999 350.63149999999996,710.5169999999999 248.78125,710.5169999999999 248.78125,734.5169999999999" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="F" data-to="G" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="248.78124999999997,771.4169999999999 248.78125,819.4169999999999" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="G" data-to="H" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="enter / ctrl-o / ctrl-y" points="248.78125,890.117 248.78125,1006.4169999999999" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="H" data-to="I" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="248.78125,1060.2169999999999 248.78124999999997,1108.2169999999999" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<g class="edge-label" data-from="B" data-to="C" data-label="exec: fzf-url-copy.sh --herdr tN rows">
+  <rect x="155.78125" y="238.60000000000002" width="185.15800000000004" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="248.36025" y="253.75000000000003" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">exec: fzf-url-copy.sh --herdr tN rows</text>
+</g>
+<g class="edge-label" data-from="C" data-to="D" data-label="yes: sessions/pid.json =&gt; transcript">
+  <rect x="53.93100000000001" y="559.417" width="185.15800000000002" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="146.51000000000002" y="574.567" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">yes: sessions/pid.json =&gt; transcript</text>
+</g>
+<g class="edge-label" data-from="C" data-to="E" data-label="no">
+  <rect x="335.63149999999996" y="559.417" width="29.53" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="350.39649999999995" y="574.567" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">no</text>
+</g>
+<g class="edge-label" data-from="G" data-to="H" data-label="enter / ctrl-o / ctrl-y">
+  <rect x="196.28125" y="933.117" width="104.37400000000002" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="248.46825" y="948.2669999999999" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">enter / ctrl-o / ctrl-y</text>
+</g>
+<g class="node" data-id="A" data-label="prefix u
+qprefix runs mod.open qopen" data-shape="rectangle">
+  <rect x="142.96174999999997" y="40" width="211.639" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="248.78124999999997" y="66.9" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="248.78124999999997" dy="-3.9000000000000012">prefix u</tspan><tspan x="248.78124999999997" dy="16.900000000000002">qprefix runs mod.open qopen</tspan></text>
+</g>
+<g class="node" data-id="B" data-label="qopen popup
+reads focused() terminal tN" data-shape="rectangle">
+  <rect x="150.37175" y="141.8" width="196.81899999999996" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="248.78124999999997" y="168.70000000000002" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="248.78124999999997" dy="-3.9000000000000012">qopen popup</tspan><tspan x="248.78124999999997" dy="16.900000000000002">reads focused() terminal tN</tspan></text>
+</g>
+<g class="node" data-id="C" data-label="hc get tN
+foreground is a claude?" data-shape="diamond">
+  <polygon points="248.78124999999997,311.9 351.03974999999997,414.1585 248.78124999999997,516.417 146.52274999999997,414.1585" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="248.78124999999997" y="414.1585" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="248.78124999999997" dy="-3.9000000000000012">hc get tN</tspan><tspan x="248.78124999999997" dy="16.900000000000002">foreground is a claude?</tspan></text>
+</g>
+<g class="node" data-id="D" data-label="scan transcript + qboard pins
+same scorecard as tmux" data-shape="rectangle">
+  <rect x="40" y="632.717" width="213.862" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="146.93099999999998" y="659.617" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="146.93099999999998" dy="-3.9000000000000012">scan transcript + qboard pins</tspan><tspan x="146.93099999999998" dy="16.900000000000002">same scorecard as tmux</tspan></text>
+</g>
+<g class="node" data-id="E" data-label="hc read tN
+scan scrollback" data-shape="rectangle">
+  <rect x="281.86199999999997" y="632.717" width="137.539" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="350.63149999999996" y="659.617" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="350.63149999999996" dy="-3.9000000000000012">hc read tN</tspan><tspan x="350.63149999999996" dy="16.900000000000002">scan scrollback</tspan></text>
+</g>
+<g class="node" data-id="F" data-label="rows TSV on stdout" data-shape="rectangle">
+  <rect x="171.11974999999998" y="734.5169999999999" width="155.323" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="248.78125" y="752.967" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">rows TSV on stdout</text>
+</g>
+<g class="node" data-id="G" data-label="native list, filter at the bottom:
+best rows and pins nearest the input,
+markdown preview (preview mode, FZF_URL_PREVIEW_MD=1)" data-shape="rectangle">
+  <rect x="42.55624999999995" y="819.4169999999999" width="412.4500000000001" height="70.7" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="248.78125" y="854.7669999999999" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="248.78125" dy="-12.350000000000001">native list, filter at the bottom:</tspan><tspan x="248.78125" dy="16.900000000000002">best rows and pins nearest the input,</tspan><tspan x="248.78125" dy="16.900000000000002">markdown preview (preview mode, FZF_URL_PREVIEW_MD=1)</tspan></text>
+</g>
+<g class="node" data-id="H" data-label="popup closes
+exec: --herdr tN open key kind target" data-shape="rectangle">
+  <rect x="122.58425000000001" y="1006.4169999999999" width="252.39399999999998" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="248.78125" y="1033.317" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="248.78125" dy="-3.9000000000000012">popup closes</tspan><tspan x="248.78125" dy="16.900000000000002">exec: --herdr tN open key kind target</tspan></text>
+</g>
+<g class="node" data-id="I" data-label="browser, Zed, Linear, slackd tab,
+or pbcopy + toast" data-shape="rectangle">
+  <rect x="131.47625000000002" y="1108.2169999999999" width="234.60999999999993" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="248.78125" y="1135.117" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="248.78125" dy="-3.9000000000000012">browser, Zed, Linear, slackd tab,</tspan><tspan x="248.78125" dy="16.900000000000002">or pbcopy + toast</tspan></text>
+</g>
+</svg>

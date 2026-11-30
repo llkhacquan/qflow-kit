@@ -1,0 +1,158 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  cat >&2 <<'EOF'
+usage: term backend
+       term new-tab [--name N] [--cwd DIR] [--focus] [--tmux-session S | --herdr-space ID] [CMD]
+                                                              print the new pane/terminal id
+       term read ID [-n LINES]
+       term send ID TEXT                                      type TEXT, then Enter
+       term respawn ID [--cwd DIR] [--before CMD0] CMD        run CMD0, then CMD in place of ID; print its id
+       term kill ID
+ID: tmux %N or herdr tN. CMD is a shell command string.
+new-tab opens in the caller's mux, or in tmux session S / herdr space ID when given.
+EOF
+  exit 2
+}
+
+die() { echo "term: $*" >&2; exit 1; }
+
+# tmux inside Herdr inherits HC_TERMINAL_ID, so $TMUX wins
+backend() {
+  if [ -n "${TMUX:-}" ]; then echo tmux
+  elif [ -n "${HC_TERMINAL_ID:-}" ]; then echo herdr
+  else die "neither tmux nor herdr"
+  fi
+}
+
+backend_of() {
+  if [[ "$1" == %* ]]; then echo tmux
+  elif [[ "$1" =~ ^t[0-9a-z]+$ ]]; then echo herdr
+  else backend
+  fi
+}
+
+shell_argv() { jq -cn --arg sh "${SHELL:-/bin/sh}" --arg c "$1" '[$sh, "-c", $c]'; }
+
+herdr_pane_of() {
+  herdr-app ls | jq -r --arg t "$1" '[.. | objects | select(.terminal? == $t) | .pane] | first // empty'
+}
+
+herdr_space_of() {
+  herdr-app ls | jq -r --arg t "$1" '[.spaces[]? | select(any(.tabs[]?.terminals[]?; .terminal == $t)) | .id] | first // empty'
+}
+
+cmd_new_tab() {
+  local name="" cwd="$PWD" focus=0 cmd="" be="" tsess="" space=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --name) name="$2"; shift 2 ;;
+      --cwd) cwd="$2"; shift 2 ;;
+      --focus) focus=1; shift ;;
+      --tmux-session) be=tmux; tsess="$2"; shift 2 ;;
+      --herdr-space) be=herdr; space="$2"; shift 2 ;;
+      -*) usage ;;
+      *) cmd="$1"; shift; [ $# -eq 0 ] || usage ;;
+    esac
+  done
+  [ -n "$be" ] || be=$(backend)
+  if [ "$be" = tmux ]; then
+    local a=(new-window -c "$cwd" -P -F '#{pane_id}')
+    [ -z "$tsess" ] || a+=(-t "$tsess:")
+    [ "$focus" -eq 1 ] || a+=(-d)
+    [ -z "$name" ] || a+=(-n "$name")
+    [ -z "$cmd" ] || a+=("$cmd")
+    tmux "${a[@]}"
+  else
+    # tab.new defaults to the space on screen, not the caller's
+    local a=("do" tab.new --folder "$cwd" --focus "$([ "$focus" -eq 1 ] && echo true || echo false)")
+    [ -n "$space" ] || space="$(herdr_space_of "$HC_TERMINAL_ID")"
+    [ -z "$space" ] || a+=(--space "$space")
+    [ -z "$name" ] || a+=(--name "$name")
+    [ -z "$cmd" ] || a+=(--argv "$(shell_argv "$cmd")")
+    herdr-app "${a[@]}" | jq -er .terminal
+  fi
+}
+
+cmd_read() {
+  [ $# -ge 1 ] || usage
+  local id="$1" lines=0; shift
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      -n) lines="$2"; shift 2 ;;
+      *) usage ;;
+    esac
+  done
+  [[ "$lines" =~ ^[0-9]+$ ]] || usage
+  if [ "$(backend_of "$id")" = tmux ]; then
+    if [ "$lines" -gt 0 ]; then tmux capture-pane -p -t "$id" -S "-$lines"; else tmux capture-pane -p -t "$id"; fi
+  else
+    if [ "$lines" -gt 0 ]; then hc read "$id" --lines "$lines"; else hc read "$id"; fi
+  fi
+}
+
+cmd_send() {
+  [ $# -eq 2 ] || usage
+  if [ "$(backend_of "$1")" = tmux ]; then
+    tmux send-keys -t "$1" -l -- "$2"
+    tmux send-keys -t "$1" Enter
+  else
+    hc send "$1" "$2" >/dev/null
+  fi
+}
+
+cmd_respawn() {
+  [ $# -ge 2 ] || usage
+  local id="$1" cwd="" before="" cmd="" dir; shift
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --cwd) cwd="$2"; shift 2 ;;
+      --before) before="$2"; shift 2 ;;
+      -*) usage ;;
+      *) cmd="$1"; shift; [ $# -eq 0 ] || usage ;;
+    esac
+  done
+  [ -n "$cmd" ] || usage
+  if [ "$(backend_of "$id")" = tmux ]; then
+    [ -z "$before" ] || "${SHELL:-/bin/sh}" -c "$before"
+    local a=(respawn-pane -k -t "$id")
+    [ -z "$cwd" ] || a+=(-c "$cwd")
+    tmux "${a[@]}" "$cmd"
+    echo "$id"
+  else
+    [ -n "$(herdr_pane_of "$id")" ] || die "no herdr terminal $id"
+    # herdr has no respawn and a new pane relayouts the tab => queue CMD for this
+    # terminal's shell: the herdr/shell/term-respawn.zsh precmd hook reads the same path and
+    # execs it once the program exits. BEFORE runs detached: it may stop our parent.
+    dir="${XDG_STATE_HOME:-$HOME/.local/state}/term/respawn"
+    mkdir -p "$dir"
+    [ -z "$cwd" ] || cmd="cd $(printf '%q' "$cwd") && $cmd"
+    printf '%s\n' "$cmd" > "$dir/$id.tmp"
+    mv -f "$dir/$id.tmp" "$dir/$id"
+    [ -z "$before" ] || nohup "${SHELL:-/bin/sh}" -c "$before" </dev/null >/dev/null 2>&1 &
+    echo "$id"
+  fi
+}
+
+cmd_kill() {
+  [ $# -eq 1 ] || usage
+  if [ "$(backend_of "$1")" = tmux ]; then
+    tmux kill-pane -t "$1"
+  else
+    herdr-app "do" terminal.kill --terminal "$1" >/dev/null
+  fi
+}
+
+[ $# -ge 1 ] || usage
+verb="$1"; shift
+case "$verb" in
+  backend) [ $# -eq 0 ] || usage; backend ;;
+  new-tab) cmd_new_tab "$@" ;;
+  read) cmd_read "$@" ;;
+  send) cmd_send "$@" ;;
+  respawn) cmd_respawn "$@" ;;
+  kill) cmd_kill "$@" ;;
+  -h|--help) usage ;;
+  *) usage ;;
+esac

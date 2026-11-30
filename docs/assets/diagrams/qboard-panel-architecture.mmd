@@ -1,0 +1,13 @@
+flowchart TB
+  C["Claude session<br/><small>runs a skill</small>"]
+  S["Script or Herdr press<br/><small>qflow qboard send</small>"]
+  I["inbox sid.inbox.jsonl<br/><small>panel / action lines</small>"]
+  M["qboard Claude mod<br/><small>applyPanel, only writer</small>"]
+  B["board file sid.json<br/><small>questions, links, panel</small>"]
+  P["Herdr qboard side panel<br/><small>panel kinds under the cards</small>"]
+  C -- "mcp__qboard__panel" --> M
+  S -- "append line" --> I
+  I -- "polled every 2s" --> M
+  M -- "writes" --> B
+  B -- "watchFolder" --> P
+  M -- "action line => prompt" --> C

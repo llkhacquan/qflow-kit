@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 420" width="480" height="420" role="img" aria-labelledby="t d">
+  <title id="t">Links live in the session's qboard file; the pane, the band and tmux prefix u all read that one file; a URL the user pastes into a prompt is pinned too; a Bash call that moves or deletes a pinned file updates it</title>
+  <desc id="d">Claude pins with mcp__qboard__link (target and label), and changes or removes a pin with link_edit and unlink. A URL the user types or pastes into a prompt is pinned by the prompt.submit hook with a label made from the host. The qboard mod saves it in the board file of the session. The pane section and the band above the prompt draw it from the board state; the tmux prefix u script reads the same file with jq and lists the links at the bottom of fzf. After each Bash call the mod moves a pin whose file was moved to the new path, and drops a pin whose file is gone with no new path.</desc>
+  <style>
+    .box { fill: #f3f5fa; stroke: #4a5675; stroke-width: 1.2; }
+    .hot { fill: #e6eefc; stroke: #2f62c9; stroke-width: 1.6; }
+    .t { fill: #1d2433; font: 600 13px -apple-system, Helvetica, sans-serif; }
+    .s { fill: #5b657c; font: 11px -apple-system, Helvetica, sans-serif; }
+    .a { stroke: #4a5675; stroke-width: 1.3; fill: none; }
+    .al { fill: #2f62c9; font: italic 11px -apple-system, Helvetica, sans-serif; }
+    .head { fill: #4a5675; }
+    .zone { fill: none; stroke: #9aa3b8; stroke-dasharray: 4 3; }
+    .zl { fill: #7a849b; font: 10px -apple-system, Helvetica, sans-serif; letter-spacing: 0.5px; }
+    @media (prefers-color-scheme: dark) {
+      .box { fill: #1f2534; stroke: #9aa6c4; }
+      .hot { fill: #1c2a48; stroke: #7aa2f7; }
+      .t { fill: #e6e9f2; }
+      .s { fill: #a3acc2; }
+      .a { stroke: #9aa6c4; }
+      .al { fill: #7aa2f7; }
+      .head { fill: #9aa6c4; }
+      .zone { stroke: #59617a; }
+      .zl { fill: #8a93aa; }
+    }
+  </style>
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path class="head" d="M0 0 L10 5 L0 10 z"/>
+    </marker>
+  </defs>
+
+  <rect class="box" x="140" y="16" width="200" height="50" rx="6"/>
+  <text class="t" x="240" y="37" text-anchor="middle">Claude</text>
+  <text class="s" x="240" y="54" text-anchor="middle">built a page, opened a PR</text>
+
+  <line class="a" x1="240" y1="66" x2="240" y2="110" marker-end="url(#ar)"/>
+  <text class="al" x="248" y="88">link, link_edit, unlink</text>
+
+  <rect class="box" x="8" y="16" width="120" height="50" rx="6"/>
+  <text class="t" x="68" y="37" text-anchor="middle">User prompt</text>
+  <text class="s" x="68" y="54" text-anchor="middle">pasted URL</text>
+
+  <line class="a" x1="80" y1="66" x2="150" y2="130" marker-end="url(#ar)"/>
+  <text class="al" x="124" y="92">auto label</text>
+
+  <rect class="box" x="352" y="16" width="120" height="50" rx="6"/>
+  <text class="t" x="412" y="37" text-anchor="middle">Bash call</text>
+  <text class="s" x="412" y="54" text-anchor="middle">mv, git mv, rm</text>
+
+  <line class="a" x1="400" y1="66" x2="330" y2="130" marker-end="url(#ar)"/>
+  <text class="al" x="356" y="124">new path / drop</text>
+
+  <rect class="zone" x="40" y="104" width="400" height="190" rx="8"/>
+  <text class="zl" x="52" y="120">QBOARD MOD (claude/mods/qboard)</text>
+
+  <rect class="hot" x="140" y="130" width="200" height="54" rx="6"/>
+  <text class="t" x="240" y="152" text-anchor="middle">board.links</text>
+  <text class="s" x="240" y="169" text-anchor="middle">dedup by target, newest first, cap 20</text>
+
+  <line class="a" x1="190" y1="184" x2="125" y2="226" marker-end="url(#ar)"/>
+  <line class="a" x1="290" y1="184" x2="355" y2="226" marker-end="url(#ar)"/>
+  <text class="al" x="112" y="206">draws</text>
+  <text class="al" x="330" y="206">draws</text>
+
+  <rect class="box" x="56" y="228" width="160" height="50" rx="6"/>
+  <text class="t" x="136" y="249" text-anchor="middle">Pane: Links section</text>
+  <text class="s" x="136" y="266" text-anchor="middle">label, path, [x] removes</text>
+
+  <rect class="box" x="264" y="228" width="160" height="50" rx="6"/>
+  <text class="t" x="344" y="249" text-anchor="middle">Band above prompt</text>
+  <text class="s" x="344" y="266" text-anchor="middle">first 4 by rank, +N</text>
+
+  <line class="a" x1="240" y1="184" x2="240" y2="320" marker-end="url(#ar)"/>
+  <text class="al" x="248" y="312">writes</text>
+
+  <rect class="box" x="120" y="322" width="240" height="40" rx="6"/>
+  <text class="t" x="240" y="340" text-anchor="middle">~/.local/state/qboard/&lt;sid&gt;.json</text>
+  <text class="s" x="240" y="355" text-anchor="middle">same file as the questions</text>
+
+  <line class="a" x1="240" y1="362" x2="240" y2="384" marker-end="url(#ar)"/>
+  <text class="al" x="248" y="378">jq .links</text>
+
+  <rect class="box" x="120" y="386" width="240" height="30" rx="6"/>
+  <text class="t" x="240" y="406" text-anchor="middle">tmux prefix u (fzf-url-copy.sh)</text>
+</svg>

@@ -1,0 +1,7 @@
+{
+  "name": "sidebar-feed",
+  "version": "0.1.0",
+  "description": "Publishes this session's live state (pane, status, current tool, spinner verb, context usage) to ~/.local/state/tmux-sidebar/session/<session-id>.json for sidebar-go (v 1, with the auth kind). Asks haiku for the card title",
+  "author": { "name": "qflow" },
+  "license": "MIT"
+}

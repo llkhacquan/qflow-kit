@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$ref": "#/$defs/Group",
+  "$defs": {
+    "Group": {
+      "properties": {
+        "rev": {
+          "type": "integer"
+        },
+        "v": {
+          "type": "integer"
+        },
+        "leader_sid": {
+          "type": "string"
+        },
+        "since": {
+          "type": "integer"
+        },
+        "via": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "rev",
+        "v",
+        "leader_sid",
+        "since",
+        "via"
+      ]
+    }
+  }
+}

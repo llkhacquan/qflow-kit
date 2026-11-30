@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Muybridge cat gallop - silhouettes</title>
+<style>
+:root { color-scheme: dark; --bg: #15141f; --ink: #e6e3f5; --muted: #9a96b4; --term: #1e1e2e; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, sans-serif; padding: 24px; }
+main { max-width: 1180px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+h1 { margin: 0; font-size: 24px; }
+p { margin: 0; max-width: 78ch; color: var(--muted); }
+.panel { background: var(--term); border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.cap { font: 11px/1.4 ui-monospace, Menlo, monospace; color: #9399b2; }
+.row { display: flex; gap: 18px; align-items: flex-end; flex-wrap: wrap; }
+canvas { display: block; }
+label { font-size: 13px; color: var(--muted); }
+select { font: inherit; background: var(--bg); color: var(--ink); border: 1px solid #2e2c40; border-radius: 5px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Muybridge cat gallop - silhouettes</h1>
+  <p>Cut out of Eadweard Muybridge, Animal Locomotion plate 719 "Cat galloping" (1887, public domain, Wikimedia Commons). Each photo is thresholded, the largest dark shape kept (drops grid, shadow, numbers), then aligned on the body centre with the ground fixed. Same white-on-clear PNGs the card would embed, tinted here.</p>
+  <div class="row">
+    <label>Color <select id="color">
+      <option value="#b4befe">lavender (active line)</option>
+      <option value="#fab387">peach</option>
+      <option value="#cdd6f4">near white</option>
+    </select></label>
+    <label>Speed <select id="speed">
+      <option value="10">engine: 10 fps</option>
+      <option value="15">15 fps</option>
+      <option value="3">slow: 3 fps</option>
+    </select></label>
+    <label>Loop <select id="loop">
+      <option value="4,13">one stride: 5-14</option>
+      <option value="5,12">clean only: 6-13</option>
+      <option value="0,19">all 20 (trot into gallop)</option>
+    </select></label>
+  </div>
+  <div class="panel"><div class="cap">all frames (photo order)</div><canvas id="sheet"></canvas></div>
+  <div class="row">
+    <div class="panel"><div class="cap">animated, 2x</div><canvas id="big"></canvas></div>
+    <div class="panel"><div class="cap">real size in a card (2 body rows for the pet, 16x34 cells at 1/2 css)</div><canvas id="card"></canvas></div>
+  </div>
+</main>
+<script>
+"use strict";
+const N = 20, OUT_W = 256, OUT_H = 144;
+const pad = (i) => String(i + 1).padStart(2, "0");
+
+function load(src) {
+  return new Promise((ok, bad) => { const im = new Image(); im.onload = () => ok(im); im.onerror = bad; im.src = src; });
+}
+
+// cat is mid-grey tabby on a lighter card; threshold relative to each photo's own background
+const THRESH = 0.72, OPEN_R = 6;
+
+function boxBlur(src, w, h, r) {
+  const tmp = new Float32Array(w * h), out = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let s = 0, c = 0;
+    for (let d = -r; d <= r; d++) { const xx = x + d; if (xx >= 0 && xx < w) { s += src[y * w + xx]; c++; } }
+    tmp[y * w + x] = s / c;
+  }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    let s = 0, c = 0;
+    for (let d = -r; d <= r; d++) { const yy = y + d; if (yy >= 0 && yy < h) { s += tmp[yy * w + x]; c++; } }
+    out[y * w + x] = s / c;
+  }
+  return out;
+}
+
+// grow = dilate (max), else erode (min), square of radius r, separable
+function morph(src, w, h, r, grow) {
+  const pass = (inp, horiz) => {
+    const out = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      let v = grow ? 0 : 1;
+      for (let d = -r; d <= r; d++) {
+        const xx = horiz ? x + d : x, yy = horiz ? y : y + d;
+        const p = xx >= 0 && yy >= 0 && xx < w && yy < h ? inp[yy * w + xx] : 0;
+        if (grow ? p : !p) { v = grow ? 1 : 0; break; }
+      }
+      out[y * w + x] = v;
+    }
+    return out;
+  };
+  return pass(pass(src, true), false);
+}
+
+function flood(mask, w, h, seeds, want) {
+  const seen = new Uint8Array(w * h), stack = [];
+  for (const k of seeds) if (mask[k] === want && !seen[k]) { seen[k] = 1; stack.push(k); }
+  while (stack.length) {
+    const q = stack.pop(), qx = q % w, qy = (q - qx) / w;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = qx + dx, ny = qy + dy;
+      if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+      const nk = ny * w + nx;
+      if (mask[nk] === want && !seen[nk]) { seen[nk] = 1; stack.push(nk); }
+    }
+  }
+  return seen;
+}
+
+function largest(mask, w, h) {
+  const label = new Int32Array(w * h); let best = 0, bestN = 0, id = 0;
+  const stack = [];
+  for (let k = 0; k < w * h; k++) {
+    if (!mask[k] || label[k]) continue;
+    id++; let n = 0; stack.push(k); label[k] = id;
+    while (stack.length) {
+      const q = stack.pop(); n++;
+      const qx = q % w, qy = (q - qx) / w;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = qx + dx, ny = qy + dy;
+        if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+        const nk = ny * w + nx;
+        if (mask[nk] && !label[nk]) { label[nk] = id; stack.push(nk); }
+      }
+    }
+    if (n > bestN) { bestN = n; best = id; }
+  }
+  return Uint8Array.from(label, (l) => (l === best ? 1 : 0));
+}
+
+function fillHoles(mask, w, h) {
+  const border = [];
+  for (let x = 0; x < w; x++) border.push(x, (h - 1) * w + x);
+  for (let y = 0; y < h; y++) border.push(y * w, y * w + w - 1);
+  const outside = flood(mask, w, h, border, 0);
+  return Uint8Array.from(mask, (v, k) => (v || !outside[k] ? 1 : 0));
+}
+
+// ?export: photo -> silhouette mask; needs pixel reads, so headless Chrome with --allow-file-access-from-files
+async function exportMasks() {
+  const masks = [];
+  for (let i = 0; i < N; i++) {
+    const im = await load(`muybridge-719/f${pad(i)}.jpg`);
+    const w = im.naturalWidth, h = im.naturalHeight;
+    const c = document.createElement("canvas"); c.width = w; c.height = h;
+    const x = c.getContext("2d"); x.drawImage(im, 0, 0);
+    const px = x.getImageData(0, 0, w, h).data;
+    const lum = new Float32Array(w * h);
+    for (let k = 0; k < w * h; k++) lum[k] = 0.3 * px[4 * k] + 0.59 * px[4 * k + 1] + 0.11 * px[4 * k + 2];
+    const blurred = boxBlur(boxBlur(lum, w, h, 2), w, h, 2);
+    const sorted = Float32Array.from(blurred).sort();
+    const bgLevel = sorted[Math.floor(sorted.length * 0.7)];
+    let mask = new Uint8Array(w * h);
+    for (let k = 0; k < w * h; k++) mask[k] = blurred[k] < bgLevel * THRESH ? 1 : 0;
+    mask = morph(morph(mask, w, h, OPEN_R, false), w, h, OPEN_R, true);
+    mask = largest(mask, w, h);
+    mask = fillHoles(mask, w, h);
+    mask = morph(morph(mask, w, h, 2, true), w, h, 2, false);
+    let x0 = w, x1 = 0, y0 = h, y1 = 0, sx = 0, n = 0;
+    for (let k = 0; k < w * h; k++) {
+      if (!mask[k]) continue;
+      const kx = k % w, ky = (k - kx) / w;
+      x0 = Math.min(x0, kx); x1 = Math.max(x1, kx); y0 = Math.min(y0, ky); y1 = Math.max(y1, ky); sx += kx; n++;
+    }
+    const m = x.createImageData(w, h);
+    for (let k = 0; k < w * h; k++) {
+      m.data[4 * k] = m.data[4 * k + 1] = m.data[4 * k + 2] = 255; m.data[4 * k + 3] = mask[k] ? 255 : 0;
+    }
+    x.putImageData(m, 0, 0);
+    const bestN = n;
+    masks.push({ c, cx: sx / bestN, x0, x1, y0, y1 });
+  }
+  // shared crop: centred on each frame's body centre, ground (max y1) fixed
+  const half = Math.max(...masks.map((f) => Math.max(f.cx - f.x0, f.x1 - f.cx))) + 6;
+  const top = Math.min(...masks.map((f) => f.y0)) - 6, bottom = Math.max(...masks.map((f) => f.y1)) + 4;
+  const bw = 2 * half, bh = bottom - top, s = Math.min(OUT_W / bw, OUT_H / bh);
+  const out = {};
+  masks.forEach((f, i) => {
+    const o = document.createElement("canvas"); o.width = OUT_W; o.height = OUT_H;
+    const ox = o.getContext("2d"); ox.imageSmoothingQuality = "high";
+    const dw = bw * s, dh = bh * s;
+    ox.drawImage(f.c, f.cx - half, top, bw, bh, (OUT_W - dw) / 2, OUT_H - dh, dw, dh);
+    out[`run-${i}`] = o.toDataURL("image/png");
+  });
+  const pre = document.createElement("pre"); pre.id = "export";
+  pre.textContent = JSON.stringify({ box: [bw, bh], frames: out }); document.body.appendChild(pre);
+}
+
+// preview: only draws the exported PNGs (no pixel reads, so it works from file://)
+function sized(cv, w, h) {
+  const d = window.devicePixelRatio || 1;
+  cv.width = Math.round(w * d); cv.height = Math.round(h * d);
+  cv.style.width = w + "px"; cv.style.height = h + "px";
+  const x = cv.getContext("2d"); x.setTransform(d, 0, 0, d, 0, 0); return x;
+}
+
+const tintCache = new Map();
+function tinted(im, color) {
+  const key = im.src + color;
+  if (!tintCache.has(key)) {
+    const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight;
+    const x = c.getContext("2d"); x.drawImage(im, 0, 0);
+    x.globalCompositeOperation = "source-in"; x.fillStyle = color; x.fillRect(0, 0, c.width, c.height);
+    tintCache.set(key, c);
+  }
+  return tintCache.get(key);
+}
+
+async function preview() {
+  const ims = await Promise.all(Array.from({ length: N }, (_, i) => load(`muybridge-719/out/run-${i}.png`)));
+  const ui = { color: document.getElementById("color"), speed: document.getElementById("speed"), loop: document.getElementById("loop") };
+  const sheet = () => {
+    const cols = 5, cw = OUT_W * 0.8, ch = OUT_H * 0.8 + 16;
+    const x = sized(document.getElementById("sheet"), cols * cw, Math.ceil(N / cols) * ch);
+    ims.forEach((im, i) => {
+      const ox = (i % cols) * cw, oy = Math.floor(i / cols) * ch;
+      x.fillStyle = "#313244"; x.fillRect(ox, oy + OUT_H * 0.8 - 1, cw - 10, 1);
+      x.drawImage(tinted(im, ui.color.value), ox, oy, OUT_W * 0.8, OUT_H * 0.8);
+      x.fillStyle = "#9399b2"; x.font = "11px ui-monospace, Menlo, monospace"; x.fillText(String(i + 1), ox + cw / 2 - 4, oy + ch - 2);
+    });
+  };
+  ui.color.addEventListener("change", sheet); sheet();
+  const CELL = 8, ROW = 17;
+  const frame = (now) => {
+    const [lo, hi] = ui.loop.value.split(",").map(Number);
+    const k = lo + Math.floor(now / 1000 * Number(ui.speed.value)) % (hi - lo + 1);
+    const t = tinted(ims[k], ui.color.value);
+    const b = sized(document.getElementById("big"), OUT_W * 2, OUT_H * 2);
+    b.fillStyle = "#313244"; b.fillRect(0, OUT_H * 2 - 1, OUT_W * 2, 1);
+    b.drawImage(t, 0, 0, OUT_W * 2, OUT_H * 2);
+    const cols = 38, rows = 5, cw = cols * CELL, chh = rows * ROW;
+    const c = sized(document.getElementById("card"), cw, chh);
+    const top = ROW / 2, bot = (rows - 0.5) * ROW;
+    c.strokeStyle = "#b4befe"; c.lineWidth = 1.5;
+    c.beginPath(); c.roundRect(1, top, cw - 2, bot - top, 6); c.stroke();
+    c.fillStyle = "#1e1e2e"; c.fillRect(10, 0, 70, ROW);
+    c.fillStyle = "#e6e8ec"; c.font = "600 11px ui-monospace, Menlo, monospace"; c.fillText("~/…/qflow", 14, 12);
+    c.font = "11px ui-monospace, Menlo, monospace"; c.fillStyle = "#a6adc8";
+    c.fillText("fix pet placement", 10, ROW + 12);
+    c.fillText("master · 2 unpushed", 10, 2 * ROW + 12);
+    c.fillText("Opus 5.5 · 12%", 10, 3 * ROW + 12);
+    c.fillStyle = "#fab387"; c.textAlign = "right"; c.fillText("kerfuffling ◐", cw - 8, ROW + 12); c.textAlign = "left";
+    const ph = 2 * ROW * 0.9, pw = ph * OUT_W / OUT_H;
+    c.drawImage(t, cw - pw - CELL, 2 * ROW + (2 * ROW - ph) / 2, pw, ph);
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+
+if (location.search.includes("export")) exportMasks(); else preview();
+</script>
+</body>
+</html>

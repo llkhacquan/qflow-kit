@@ -1,0 +1,17 @@
+sequenceDiagram
+  participant C as claude
+  participant G as bg gh-wait
+  participant H as qflow hibernate
+  participant S as qflow sleep
+  participant GH as GitHub
+  C->>G: start wait, end turn (card w)
+  Note over C,G: 0-10 min: event here wakes claude normally
+  loop every 1 min
+    H->>C: read status shell, since
+  end
+  H->>H: 10 min in w, only gh-wait child, no open card
+  H->>C: wt sleep --terminal: SIGTERM (claude kills its gh-wait)
+  H->>S: term respawn: same flags, since cursor, time left
+  Note over S: card snowflake hibernating, ~36 MB
+  GH-->>S: review on PR
+  S->>C: exec claude --resume, woke.md has event

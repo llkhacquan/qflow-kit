@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# link-mod <mod dir> <link> [stamp dir]: point <link> at <mod dir>, unless <link> already points into
+# another live git worktree of this repo (a follower's demo), which is kept.
+# prints "linked <name> -> <mod dir>" when it changed the link, "changed <name>" when the link was right
+# but the files differ from the last run's stamp: herdr needs a layout switch for both
+set -euo pipefail
+
+src="$1" dst="$2" stamps="${3:-}"
+if [ -e "$dst" ] && [ ! -L "$dst" ]; then
+  echo "$dst is not a link; move it away first" >&2
+  exit 1
+fi
+if [ -L "$dst" ] && [ -d "$dst" ]; then
+  target=$(cd "$dst" && pwd -P)
+  while IFS= read -r wt; do
+    case "$target/" in
+      "$wt/"*) echo "kept demo link $(basename "$dst") -> $target"; exit 0 ;;
+    esac
+  done < <(git -C "$src" worktree list --porcelain | sed -n 's/^worktree //p' | tail -n +2)
+fi
+
+# files herdr itself writes into a mod folder (herdr-app check) and ignores on reload
+stamp() {
+  if [ -f "$1" ]; then shasum <"$1"; return; fi
+  (cd "$1" && find . -type f ! -name gpui-kit.d.ts ! -name jsconfig.json ! -path '*/.*' ! -path '*/node_modules/*' -print0 |
+    sort -z | xargs -0 shasum | shasum)
+}
+changed=
+if [ -n "$stamps" ]; then
+  mkdir -p "$stamps"
+  new=$(stamp "$src")
+  [ "$(cat "$stamps/$(basename "$dst")" 2>/dev/null)" = "$new" ] || changed=1
+  echo "$new" >"$stamps/$(basename "$dst")"
+fi
+
+# herdr stops hot reloading a mod whose link is re-created, even with the same target
+if [ "$(readlink "$dst" 2>/dev/null)" = "$src" ]; then
+  [ -z "$changed" ] || echo "changed $(basename "$dst")"
+  exit 0
+fi
+ln -sfn "$src" "$dst"
+echo "linked $(basename "$dst") -> $src"

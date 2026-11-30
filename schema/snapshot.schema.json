@@ -1,0 +1,390 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$ref": "#/$defs/StateSnapshot",
+  "$defs": {
+    "AuthInfo": {
+      "properties": {
+        "method": {
+          "type": "string"
+        },
+        "email": {
+          "type": "string"
+        },
+        "org": {
+          "type": "string"
+        },
+        "tier": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "method",
+        "email",
+        "org",
+        "tier"
+      ]
+    },
+    "DesktopSession": {
+      "properties": {
+        "session_id": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "cwd": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "verb": {
+          "type": "string"
+        },
+        "tool": {
+          "$ref": "#/$defs/FeedTool"
+        },
+        "asking": {
+          "type": "boolean"
+        },
+        "context_used": {
+          "type": "integer"
+        },
+        "context_tier": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "session_id",
+        "tool"
+      ]
+    },
+    "FeedTool": {
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        },
+        "subagentType": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "name",
+        "target",
+        "subagentType"
+      ]
+    },
+    "PaneRole": {
+      "properties": {
+        "role": {
+          "type": "string"
+        },
+        "group": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "role",
+        "group"
+      ]
+    },
+    "Rollup": {
+      "properties": {
+        "followers": {
+          "type": "integer"
+        },
+        "asking": {
+          "type": "integer"
+        },
+        "working": {
+          "type": "integer"
+        },
+        "waiting": {
+          "type": "integer"
+        },
+        "idle": {
+          "type": "integer"
+        },
+        "open": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "followers"
+      ]
+    },
+    "Row": {
+      "properties": {
+        "kind": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "pane_id": {
+          "type": "string"
+        },
+        "session": {
+          "type": "string"
+        },
+        "window": {
+          "type": "string"
+        },
+        "window_name": {
+          "type": "string"
+        },
+        "pr": {
+          "type": "string"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string"
+        },
+        "asked": {
+          "type": "boolean"
+        },
+        "verb": {
+          "type": "string"
+        },
+        "status_since": {
+          "type": "integer"
+        },
+        "agents_only": {
+          "type": "boolean"
+        },
+        "title": {
+          "type": "string"
+        },
+        "open_q": {
+          "type": "integer"
+        },
+        "asking": {
+          "type": "boolean"
+        },
+        "context_used": {
+          "type": "integer"
+        },
+        "context_tier": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "kind",
+        "text"
+      ]
+    },
+    "StateSnapshot": {
+      "properties": {
+        "cursor": {
+          "type": "string"
+        },
+        "active": {
+          "type": "string"
+        },
+        "active_window": {
+          "type": "string"
+        },
+        "last_active": {
+          "type": "string"
+        },
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/Row"
+          },
+          "type": "array"
+        },
+        "pane_rows": {
+          "items": {
+            "$ref": "#/$defs/Row"
+          },
+          "type": "array"
+        },
+        "scrolloff": {
+          "type": "integer"
+        },
+        "unread": {
+          "additionalProperties": {
+            "type": "boolean"
+          },
+          "type": "object"
+        },
+        "done_panes": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "type": "object"
+        },
+        "pane_roles": {
+          "additionalProperties": {
+            "$ref": "#/$defs/PaneRole"
+          },
+          "type": "object"
+        },
+        "rollup": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Rollup"
+          },
+          "type": "object"
+        },
+        "panes_busy": {
+          "type": "integer"
+        },
+        "panes_total": {
+          "type": "integer"
+        },
+        "desktop_sessions": {
+          "items": {
+            "$ref": "#/$defs/DesktopSession"
+          },
+          "type": "array"
+        },
+        "asked_panes": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "type": "object"
+        },
+        "running_panes": {
+          "additionalProperties": {
+            "type": "integer"
+          },
+          "type": "object"
+        },
+        "view_y_offset": {
+          "type": "integer"
+        },
+        "view_pinned": {
+          "type": "boolean"
+        },
+        "view_x_offset": {
+          "type": "integer"
+        },
+        "hidden_sessions": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "hidden_panes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "collapsed_panes": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "follower_views": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "type": "object"
+        },
+        "group_windows": {
+          "type": "boolean"
+        },
+        "ts": {
+          "type": "integer"
+        },
+        "usage": {
+          "$ref": "#/$defs/UsagePeriods"
+        },
+        "auth": {
+          "$ref": "#/$defs/AuthInfo"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "cursor",
+        "active",
+        "scrolloff",
+        "ts",
+        "usage",
+        "auth"
+      ]
+    },
+    "UsagePeriods": {
+      "properties": {
+        "today": {
+          "$ref": "#/$defs/UsageStats"
+        },
+        "last7": {
+          "$ref": "#/$defs/UsageStats"
+        },
+        "last30": {
+          "$ref": "#/$defs/UsageStats"
+        },
+        "updated": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "today",
+        "last7",
+        "last30",
+        "updated"
+      ]
+    },
+    "UsageStats": {
+      "properties": {
+        "input_tokens": {
+          "type": "integer"
+        },
+        "output_tokens": {
+          "type": "integer"
+        },
+        "cache_create": {
+          "type": "integer"
+        },
+        "cache_read": {
+          "type": "integer"
+        },
+        "cost_usd": {
+          "type": "number"
+        },
+        "sessions": {
+          "type": "integer"
+        },
+        "Updated": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "input_tokens",
+        "output_tokens",
+        "cache_create",
+        "cache_read",
+        "cost_usd",
+        "sessions",
+        "Updated"
+      ]
+    }
+  }
+}

@@ -1,0 +1,23 @@
+sequenceDiagram
+  participant U as user
+  participant D as sub-leader
+  participant L as leader
+  participant B as builder follower
+  U->>D: design talk on D's board
+  U->>D: picks a build (board answer)
+  D->>D: write briefs/task.md
+  D->>L: QUESTION: spawn builder task + brief path
+  L->>B: wt new -t brief -G group
+  L-->>D: SPAWNED task
+  B->>D: design question
+  alt user already decided it in the talk
+    D-->>B: answer, quote the board id
+    D-)L: INFO copy (fyi, no reply)
+  else new choice
+    D-->>B: put it on your own board
+    U->>B: answers on B's board
+  end
+  B->>L: DONE: sha (landed by its landing mode)
+  B-)D: DONE copy
+  L->>U: push card (every push)
+  D->>U: live check with the user, notes updated

@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 603.611 802" width="603.611" height="802">
+<style>svg{--bg:#ffffff;--fg:#1b1f27;--line:#9aa1ab;--accent:#2f5fa7} @media (prefers-color-scheme: dark){svg{--bg:#191d25;--fg:#e3e7ee;--line:#6b717b;--accent:#8fb3ee}}</style>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap');
+  text { font-family: 'Inter', system-ui, sans-serif; }
+  svg {
+    /* Derived from --bg and --fg (overridable via --line, --accent, etc.) */
+    --_text:          var(--fg);
+    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
+    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
+    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
+    --_line:          var(--line, color-mix(in srgb, var(--fg) 50%, var(--bg)));
+    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
+    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
+    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
+    --_group-fill:    var(--bg);
+    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --_inner-stroke:  color-mix(in srgb, var(--fg) 12%, var(--bg));
+    --_key-badge:     color-mix(in srgb, var(--fg) 10%, var(--bg));
+  }
+</style>
+<defs>
+  <marker id="seq-arrow" markerWidth="8" markerHeight="5" refX="8" refY="2.5" orient="auto-start-reverse">
+    <polygon points="0 0, 8 2.5, 0 5" fill="var(--_arrow)" />
+  </marker>
+  <marker id="seq-arrow-open" markerWidth="8" markerHeight="5" refX="8" refY="2.5" orient="auto-start-reverse">
+    <polyline points="0 0, 8 2.5, 0 5" fill="none" stroke="var(--_arrow)" stroke-width="1" />
+  </marker>
+</defs>
+<g class="block" data-type="alt" data-label="user already decided it in the talk">
+  <rect x="30" y="388" width="543.611" height="204" rx="0" ry="0" fill="none" stroke="var(--_node-stroke)" stroke-width="1" />
+  <rect x="30" y="388" width="207.06999999999996" height="18" fill="var(--_group-hdr)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="36" y="397" font-size="11" font-weight="600" fill="var(--_text-sec)" dy="3.8499999999999996">alt [user already decided it in the talk]</text>
+  <line x1="30" y1="504" x2="573.611" y2="504" stroke="var(--_line)" stroke-width="0.75" stroke-dasharray="6 4" />
+  <text x="38" y="518" font-size="11" text-anchor="start" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">[new choice]</text>
+</g>
+<line class="lifeline" data-actor="U" x1="80" y1="70" x2="80" y2="772" stroke="var(--_line)" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="D" x1="220" y1="70" x2="220" y2="772" stroke="var(--_line)" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="L" x1="360" y1="70" x2="360" y2="772" stroke="var(--_line)" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="B" x1="501.8055" y1="70" x2="501.8055" y2="772" stroke="var(--_line)" stroke-width="0.75" stroke-dasharray="6 4" />
+<g class="message" data-from="U" data-to="D" data-label="design talk on D's board" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="80" y1="90" x2="220" y2="90" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="150" y="80" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">design talk on D&#39;s board</text>
+</g>
+<g class="message" data-from="U" data-to="D" data-label="picks a build (board answer)" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="80" y1="130" x2="220" y2="130" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="150" y="120" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">picks a build (board answer)</text>
+</g>
+<g class="message" data-from="D" data-to="D" data-label="write briefs/task.md" data-line-style="solid" data-arrow-head="filled" data-self="true">
+  <polyline points="220,170 250,170 250,190 220,190" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="258" y="180" font-size="11" text-anchor="start" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">write briefs/task.md</text>
+</g>
+<g class="message" data-from="D" data-to="L" data-label="QUESTION: spawn builder task + brief path" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="220" y1="240" x2="360" y2="240" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="290" y="230" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">QUESTION: spawn builder task + brief path</text>
+</g>
+<g class="message" data-from="L" data-to="B" data-label="wt new -t brief -G group" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="360" y1="280" x2="501.8055" y2="280" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="430.90274999999997" y="270" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">wt new -t brief -G group</text>
+</g>
+<g class="message" data-from="L" data-to="D" data-label="SPAWNED task" data-line-style="dashed" data-arrow-head="filled" data-self="false">
+  <line x1="360" y1="320" x2="220" y2="320" stroke="var(--_line)" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <text x="290" y="310" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">SPAWNED task</text>
+</g>
+<g class="message" data-from="B" data-to="D" data-label="design question" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="501.8055" y1="360" x2="220" y2="360" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="360.90274999999997" y="350" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">design question</text>
+</g>
+<g class="message" data-from="D" data-to="B" data-label="answer, quote the board id" data-line-style="dashed" data-arrow-head="filled" data-self="false">
+  <line x1="220" y1="428" x2="501.8055" y2="428" stroke="var(--_line)" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <text x="360.90274999999997" y="418" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">answer, quote the board id</text>
+</g>
+<g class="message" data-from="D" data-to="L" data-label="INFO copy (fyi, no reply)" data-line-style="solid" data-arrow-head="open" data-self="false">
+  <line x1="220" y1="468" x2="360" y2="468" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow-open)" />
+  <text x="290" y="458" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">INFO copy (fyi, no reply)</text>
+</g>
+<g class="message" data-from="D" data-to="B" data-label="put it on your own board" data-line-style="dashed" data-arrow-head="filled" data-self="false">
+  <line x1="220" y1="532" x2="501.8055" y2="532" stroke="var(--_line)" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <text x="360.90274999999997" y="522" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">put it on your own board</text>
+</g>
+<g class="message" data-from="U" data-to="B" data-label="answers on B's board" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="80" y1="572" x2="501.8055" y2="572" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="290.90274999999997" y="562" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">answers on B&#39;s board</text>
+</g>
+<g class="message" data-from="B" data-to="L" data-label="DONE: sha (landed by its landing mode)" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="501.8055" y1="612" x2="360" y2="612" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="430.90274999999997" y="602" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">DONE: sha (landed by its landing mode)</text>
+</g>
+<g class="message" data-from="B" data-to="D" data-label="DONE copy" data-line-style="solid" data-arrow-head="open" data-self="false">
+  <line x1="501.8055" y1="652" x2="220" y2="652" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow-open)" />
+  <text x="360.90274999999997" y="642" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">DONE copy</text>
+</g>
+<g class="message" data-from="L" data-to="U" data-label="push card (every push)" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="360" y1="692" x2="80" y2="692" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="220" y="682" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">push card (every push)</text>
+</g>
+<g class="message" data-from="D" data-to="U" data-label="live check with the user, notes updated" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="220" y1="732" x2="80" y2="732" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="150" y="722" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">live check with the user, notes updated</text>
+</g>
+<g class="actor" data-id="U" data-label="user" data-type="participant">
+  <rect x="40" y="30" width="80" height="40" rx="4" ry="4" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="80" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="var(--_text)" dy="4.55">user</text>
+</g>
+<g class="actor" data-id="D" data-label="sub-leader" data-type="participant">
+  <rect x="170.79149999999998" y="30" width="98.417" height="40" rx="4" ry="4" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="220" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="var(--_text)" dy="4.55">sub-leader</text>
+</g>
+<g class="actor" data-id="L" data-label="leader" data-type="participant">
+  <rect x="320" y="30" width="80" height="40" rx="4" ry="4" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="360" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="var(--_text)" dy="4.55">leader</text>
+</g>
+<g class="actor" data-id="B" data-label="builder follower" data-type="participant">
+  <rect x="440" y="30" width="123.61099999999999" height="40" rx="4" ry="4" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="501.8055" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="var(--_text)" dy="4.55">builder follower</text>
+</g>
+</svg>

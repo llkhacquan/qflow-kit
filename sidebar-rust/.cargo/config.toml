@@ -1,0 +1,2 @@
+[target.'cfg(all())']
+runner = "../bin/tests/lib/tmux-isolated"

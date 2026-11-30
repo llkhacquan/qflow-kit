@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 74" width="860" height="74" font-family="Menlo, 'SF Mono', monospace" role="img"><title>task-flow pane header showing a recap in place of the step rail, with a hide button</title>
+<rect width="860" height="74" rx="8" fill="#17191d" stroke="#8f8fd6"/>
+<circle cx="16" cy="15" r="4.5" fill="#d97757"/>
+<text x="28" y="19" fill="#d4d7de" font-size="12">Claude Code</text>
+<text x="117" y="19" fill="#565b66" font-size="12">~/work/acme/worktree/abc-120</text>
+<line x1="341" y1="8" x2="341" y2="22" stroke="#2c2f38"/>
+<text x="348" y="19" fill="#e0b55c" font-size="12">◐</text>
+<text x="362" y="19" fill="#d4d7de" font-size="12" font-weight="bold">task-flow  ABC-17420</text>
+<rect x="10" y="28" width="840" height="36" fill="#e0b55c" fill-opacity="0.12"/>
+<rect x="10" y="28" width="2" height="36" fill="#e0b55c"/>
+<text x="18" y="41" fill="#e0b55c" font-size="11.5">recap</text>
+<text x="64" y="41" fill="#d4d7de" font-size="11.5">review, round 2/4, bot LGTM, CI green</text>
+<text x="64" y="59" fill="#d4d7de" font-size="11.5">needs you: Q5 Rebase onto master or wait for the deploy?</text>
+<rect x="806" y="30" width="38" height="16" rx="5" fill="#22252b" stroke="#3a3f4b"/>
+<text x="814" y="42" fill="#d4d7de" font-size="11">hide</text>
+</svg>

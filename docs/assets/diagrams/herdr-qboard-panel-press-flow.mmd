@@ -1,0 +1,16 @@
+sequenceDiagram
+  participant C as Claude
+  participant M as qboard mod
+  participant P as Herdr side panel
+  participant Q as qflow CLI
+  participant U as User
+  C->>M: mcp__qboard__panel {section actions}
+  M->>M: write board.panel
+  M-->>P: board file changed, redraw
+  U->>P: press "retry CI"
+  P->>P: lock the button
+  P->>Q: qflow qboard send sid {"action":"retry-ci"}
+  Q->>M: append inbox line
+  M->>C: prompt "panel action: retry-ci (retry CI) {context}"
+  C->>M: mcp__qboard__panel {status update}
+  M-->>P: board changed, lock clears

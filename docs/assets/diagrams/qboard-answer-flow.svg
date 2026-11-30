@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 470" width="480" height="470" role="img" aria-labelledby="t d">
+  <title id="t">How a question goes from Claude to the user and the answer comes back with its id resolved</title>
+  <desc id="d">Claude calls ask and gets Q7, writes only "Q7 on board" and its lean in chat, and the band shows it as open. The user answers Q7 2 or presses a button; the mod's prompt.submit hook marks Q7 answered and adds a context line naming the question and the chosen option, so Claude reads the answer with no guessing. A bare number goes to the oldest open question.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+  <style>
+    .box { fill: #f4f6fa; stroke: #4a5568; stroke-width: 1.2; }
+    .hot { fill: #e8f0fe; stroke: #2b6cb0; stroke-width: 1.6; }
+    .name { font: 600 13px -apple-system, Segoe UI, sans-serif; fill: #1a202c; }
+    .sub { font: 11px -apple-system, Segoe UI, sans-serif; fill: #4a5568; }
+    .lbl { font: 11px ui-monospace, Menlo, monospace; fill: #2d3748; }
+    .life { stroke: #a0aec0; stroke-width: 1; stroke-dasharray: 3 4; }
+    .ln { fill: none; stroke: #4a5568; stroke-width: 1.3; }
+    .dash { stroke-dasharray: 4 3; }
+    .head { fill: #4a5568; }
+    @media (prefers-color-scheme: dark) {
+      .box { fill: #1f2630; stroke: #a0aec0; }
+      .hot { fill: #1c2b44; stroke: #63b3ed; }
+      .name { fill: #edf2f7; }
+      .sub { fill: #a0aec0; }
+      .lbl { fill: #e2e8f0; }
+      .life { stroke: #4a5568; }
+      .ln { stroke: #a0aec0; }
+      .head { fill: #a0aec0; }
+    }
+  </style>
+
+  <rect class="box" x="20" y="16" width="120" height="40" rx="4"/>
+  <text class="name" x="80" y="41" text-anchor="middle">Claude</text>
+  <rect class="hot" x="180" y="16" width="120" height="40" rx="4"/>
+  <text class="name" x="240" y="41" text-anchor="middle">qboard mod</text>
+  <rect class="box" x="340" y="16" width="120" height="40" rx="4"/>
+  <text class="name" x="400" y="41" text-anchor="middle">user</text>
+
+  <line class="life" x1="80" y1="56" x2="80" y2="456"/>
+  <line class="life" x1="240" y1="56" x2="240" y2="456"/>
+  <line class="life" x1="400" y1="56" x2="400" y2="456"/>
+
+  <line class="ln" x1="80" y1="90" x2="238" y2="90" marker-end="url(#a)"/>
+  <text class="lbl" x="160" y="84" text-anchor="middle">ask(text, options, notes)</text>
+  <line class="ln dash" x1="240" y1="116" x2="82" y2="116" marker-end="url(#a)"/>
+  <text class="lbl" x="160" y="110" text-anchor="middle">"Q7"</text>
+
+  <line class="ln" x1="240" y1="146" x2="398" y2="146" marker-end="url(#a)"/>
+  <text class="lbl" x="320" y="140" text-anchor="middle">band: 1 open Q7</text>
+
+  <line class="ln" x1="80" y1="178" x2="398" y2="178" marker-end="url(#a)"/>
+  <text class="lbl" x="320" y="172" text-anchor="middle">chat: Q7 on board, lean</text>
+
+  <line class="ln" x1="400" y1="226" x2="242" y2="226" marker-end="url(#a)"/>
+  <text class="lbl" x="320" y="220" text-anchor="middle">"Q7 2" or button</text>
+
+  <rect class="hot" x="170" y="242" width="140" height="56" rx="4"/>
+  <text class="name" x="240" y="265" text-anchor="middle">resolve</text>
+  <text class="sub" x="240" y="283" text-anchor="middle">Q7 answered, save file</text>
+
+  <line class="ln" x1="240" y1="322" x2="82" y2="322" marker-end="url(#a)"/>
+  <text class="lbl" x="160" y="316" text-anchor="middle">prompt + context</text>
+  <text class="sub" x="160" y="338" text-anchor="middle">"Q7 answered: 2 = add band"</text>
+
+  <rect class="box" x="20" y="358" width="120" height="40" rx="4"/>
+  <text class="sub" x="80" y="382" text-anchor="middle">acts on Q7</text>
+
+  <rect class="box" x="170" y="410" width="290" height="44" rx="4"/>
+  <text class="sub" x="315" y="429" text-anchor="middle">bare "1" =&gt; oldest open Q</text>
+  <text class="sub" x="315" y="445" text-anchor="middle">no open Q =&gt; prompt passes unchanged</text>
+</svg>

@@ -1,0 +1,17 @@
+flowchart LR
+  C[Claude<br/>mcp__qboard__panel]
+  SH[skill script<br/>qflow panel send]
+  M[qboard Claude mod<br/>only board writer]
+  I[(inbox<br/>qboard/sid.inbox.jsonl)]
+  J[(board JSON<br/>qboard/sid.json panel)]
+  F[(sidebar feeds<br/>sid + hcTerminal)]
+  H[qheader<br/>one copy per pane]
+  Q[qflow qboard send<br/>action line]
+  C -- tool.run --> M
+  SH -- CLAUDE_CODE_SESSION_ID --> I
+  I -- poll 2 s --> M
+  M -- writes --> J
+  F -- pane terminal to sid, every 5 s --> H
+  J -- watchFolder --> H
+  H -- button press --> Q
+  Q -- O_APPEND --> I

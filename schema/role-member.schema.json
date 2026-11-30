@@ -1,0 +1,37 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$ref": "#/$defs/Member",
+  "$defs": {
+    "Member": {
+      "properties": {
+        "rev": {
+          "type": "integer"
+        },
+        "v": {
+          "type": "integer"
+        },
+        "role": {
+          "type": "string"
+        },
+        "group": {
+          "type": "string"
+        },
+        "since": {
+          "type": "integer"
+        },
+        "task": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "rev",
+        "v",
+        "role",
+        "group",
+        "since"
+      ]
+    }
+  }
+}

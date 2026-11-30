@@ -1,0 +1,79 @@
+{
+  "place": "none",
+  "title": "qsidebar",
+  "focusable": true,
+  "palette": [
+    {
+      "title": "Side panel: toggle",
+      "command": "layout.toggle",
+      "args": {
+        "id": "panel"
+      },
+      "words": "board qboard files changes"
+    },
+    {
+      "title": "Side panel: board",
+      "command": "qsidebar.show-qboard",
+      "words": "qboard questions"
+    },
+    {
+      "title": "Side panel: files",
+      "command": "qsidebar.show-files",
+      "words": "board"
+    },
+    {
+      "title": "Side panel: changes",
+      "command": "qsidebar.show-changes",
+      "words": "board diff git"
+    },
+    {
+      "title": "Needs you",
+      "command": "qsidebar.attn",
+      "words": "attention next waiting asked blocked"
+    },
+    {
+      "title": "Open links",
+      "command": "mod.open",
+      "args": {
+        "name": "qopen"
+      },
+      "words": "qopen pins urls"
+    },
+    {
+      "title": "Sidebar: toggle",
+      "command": "layout.toggle",
+      "args": {
+        "id": "sidebar"
+      },
+      "words": "agents cards"
+    },
+    {
+      "title": "Tabs: toggle",
+      "command": "layout.toggle",
+      "args": {
+        "id": "tabs"
+      },
+      "words": "tab strip"
+    },
+    {
+      "title": "Sidebar: back",
+      "command": "qsidebar.back",
+      "words": "history previous focus"
+    },
+    {
+      "title": "Sidebar: forward",
+      "command": "qsidebar.forward",
+      "words": "history next focus"
+    },
+    {
+      "title": "Fold all followers",
+      "command": "qsidebar.fold-all",
+      "words": "lead group collapse"
+    },
+    {
+      "title": "Unfold all followers",
+      "command": "qsidebar.unfold-all",
+      "words": "lead group expand"
+    }
+  ]
+}

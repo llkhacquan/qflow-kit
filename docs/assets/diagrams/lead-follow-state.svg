@@ -1,0 +1,89 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 450" width="480" height="450" role="img" aria-labelledby="t d">
+  <title id="t">A follower finds its current leader through the group, never through a stored session id or name</title>
+  <desc id="d">Each session writes only its own member file with its role and group. The leader of a group is recorded in one group file, written only under the group lock, by qflow role lead, by qflow role none (which clears the leader) or by the wt here hook. A follower resolves its leader at send time: member file gives the group, the group file gives the leader session id, and the Claude session registry gives the current name and whether the process is alive.</desc>
+  <style>
+    .box { fill: #f4f6fa; stroke: #4a5568; stroke-width: 1.2; }
+    .hot { fill: #e8f0fe; stroke: #2b6cb0; stroke-width: 1.6; }
+    .ext { fill: none; stroke: #4a5568; stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .name { font: 600 13px -apple-system, Segoe UI, sans-serif; fill: #1a202c; }
+    .sub { font: 11px -apple-system, Segoe UI, sans-serif; fill: #4a5568; }
+    .edge { stroke: #4a5568; stroke-width: 1.2; fill: none; }
+    .wr { stroke: #2b6cb0; stroke-width: 1.4; fill: none; }
+    .lbl { font: 11px ui-monospace, Menlo, monospace; fill: #2d3748; }
+    .head { fill: #4a5568; }
+    .whead { fill: #2b6cb0; }
+    @media (prefers-color-scheme: dark) {
+      .box { fill: #1f2630; stroke: #a0aec0; }
+      .hot { fill: #1c2b44; stroke: #63b3ed; }
+      .ext { stroke: #a0aec0; }
+      .name { fill: #edf2f7; }
+      .sub { fill: #a0aec0; }
+      .edge { stroke: #a0aec0; }
+      .wr { stroke: #63b3ed; }
+      .lbl { fill: #e2e8f0; }
+      .head { fill: #a0aec0; }
+      .whead { fill: #63b3ed; }
+    }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" class="head"/>
+    </marker>
+    <marker id="w" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" class="whead"/>
+    </marker>
+  </defs>
+
+  <rect class="box" x="20" y="16" width="200" height="50" rx="6"/>
+  <text class="name" x="120" y="37" text-anchor="middle">follower B</text>
+  <text class="sub" x="120" y="54" text-anchor="middle">to=$(qflow role leader)</text>
+
+  <line class="edge" x1="120" y1="66" x2="120" y2="104" marker-end="url(#a)"/>
+  <text class="lbl" x="130" y="90">reads own</text>
+
+  <rect class="box" x="20" y="106" width="200" height="50" rx="6"/>
+  <text class="name" x="120" y="127" text-anchor="middle">members/B.json</text>
+  <text class="sub" x="120" y="144" text-anchor="middle">role=follower, group=acme</text>
+
+  <line class="edge" x1="120" y1="156" x2="120" y2="194" marker-end="url(#a)"/>
+  <text class="lbl" x="130" y="180">group</text>
+
+  <rect class="hot" x="20" y="196" width="200" height="50" rx="6"/>
+  <text class="name" x="120" y="217" text-anchor="middle">groups/acme.json</text>
+  <text class="sub" x="120" y="234" text-anchor="middle">leader_sid=A2, one per group</text>
+
+  <line class="edge" x1="120" y1="246" x2="120" y2="284" marker-end="url(#a)"/>
+  <text class="lbl" x="130" y="270">leader_sid</text>
+
+  <rect class="ext" x="20" y="286" width="200" height="50" rx="6"/>
+  <text class="name" x="120" y="307" text-anchor="middle">~/.claude/sessions</text>
+  <text class="sub" x="120" y="324" text-anchor="middle">sessionId to name, pid alive?</text>
+
+  <line class="edge" x1="120" y1="336" x2="120" y2="374" marker-end="url(#a)"/>
+  <text class="lbl" x="130" y="360">name, or fail</text>
+
+  <rect class="box" x="20" y="376" width="200" height="50" rx="6"/>
+  <text class="name" x="120" y="397" text-anchor="middle">SendMessage(to)</text>
+  <text class="sub" x="120" y="414" text-anchor="middle">resolved on every send</text>
+
+  <rect class="hot" x="280" y="106" width="180" height="50" rx="6"/>
+  <text class="name" x="370" y="127" text-anchor="middle">leader A2</text>
+  <text class="sub" x="370" y="144" text-anchor="middle">qflow role lead acme</text>
+  <path class="wr" d="M370,156 L370,212 L222,212" marker-end="url(#w)"/>
+  <text class="lbl" x="300" y="200">acquire</text>
+
+  <rect class="box" x="280" y="256" width="180" height="50" rx="6"/>
+  <text class="name" x="370" y="277" text-anchor="middle">wt here hook</text>
+  <text class="sub" x="370" y="294" text-anchor="middle">qflow role handoff A A2</text>
+  <path class="wr" d="M370,256 L370,232 L222,232" marker-end="url(#w)"/>
+  <text class="lbl" x="232" y="250">rewrite sid</text>
+
+  <rect class="ext" x="280" y="356" width="180" height="50" rx="6"/>
+  <text class="name" x="370" y="377" text-anchor="middle">claude itself</text>
+  <text class="sub" x="370" y="394" text-anchor="middle">writes the registry</text>
+  <path class="wr" d="M280,381 L250,381 L250,311 L222,311" marker-end="url(#w)"/>
+
+  <text class="sub" x="280" y="40">blue arrow = writes</text>
+  <text class="sub" x="280" y="56">dashed box = not ours</text>
+  <text class="sub" x="280" y="72">state dir: ~/.local/state/qrole</text>
+</svg>

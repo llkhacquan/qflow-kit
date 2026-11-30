@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# install-links <skill dir> <bin dir> <script>...
+set -euo pipefail
+
+flow="$(cd "$(dirname "$0")/.." && pwd -P)"
+skill_dir="$1" bin_dir="$2"
+shift 2
+
+# links point into this checkout: one made from a linked git worktree dangles once the worktree is removed
+if dirs="$(git -C "$flow" rev-parse --path-format=absolute --git-dir --git-common-dir 2>/dev/null)"; then
+  if [ "$(sed -n 1p <<<"$dirs")" != "$(sed -n 2p <<<"$dirs")" ]; then
+    echo "install-links: skipped, $flow is a git worktree"
+    exit 0
+  fi
+fi
+
+link() {
+  local src="$1" dst="$2"
+  if [ -e "$dst" ] && [ ! -L "$dst" ]; then
+    echo "install-links: $dst exists and is not a link, left alone"
+    return
+  fi
+  ln -sfn "$src" "$dst"
+}
+
+mkdir -p "$skill_dir" "$bin_dir"
+for d in "$flow"/claude/skills/*/; do
+  d="${d%/}"
+  link "$d" "$skill_dir/$(basename "$d")"
+done
+for s in "$@"; do
+  link "$flow/bin/$s" "$bin_dir/$s"
+done

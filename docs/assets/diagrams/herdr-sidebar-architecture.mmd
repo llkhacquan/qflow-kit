@@ -1,0 +1,18 @@
+flowchart LR
+  feedplug["sidebar-feed plugin<br/>(in each Claude session)"]
+  daemon["sidebar-go daemon<br/>qflow serve"]
+  hc["herdr-core<br/>terminals, HC_TERMINAL_ID,<br/>OSC 7501 status"]
+  sess["session/&lt;sid&gt;.json<br/>model, context, verb, tool, hcTerminal"]
+  snap["snapshot.json<br/>usage 7d/30d, auth"]
+  role["qrole groups/*.json<br/>members/&lt;sid&gt;.json"]
+  board["qboard/&lt;sid&gt;.json<br/>open questions"]
+  live["herdr module<br/>agents(), panes()"]
+  mod["qsidebar mod<br/>cards, groups, footer"]
+  hc -. env .-> feedplug
+  feedplug -- writes --> sess
+  daemon -- writes --> snap
+  hc --> live --> mod
+  sess -- watchFolder + readTextFile --> mod
+  role -- watchFolder, shown sids only --> mod
+  board -- watchFolder, shown sids only --> mod
+  snap -- readTextFile every 5s --> mod

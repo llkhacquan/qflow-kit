@@ -1,0 +1,15 @@
+version: "2"
+
+# Lint policy for the Go binaries (sidebar-go, sidebar-notify).
+#
+#   errcheck — codebase fire-and-forgets fs/exec calls intentionally
+#              (os.Rename for atomic state writes, tmux exec.Run for
+#              best-effort focus, deferred Closers). Too noisy.
+#
+# `unused` and `staticcheck` stay ON: the helpers they used to flag were dead,
+# not dev-build-only, and the silence hid real findings.
+
+linters:
+  default: standard
+  disable:
+    - errcheck

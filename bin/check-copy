@@ -1,0 +1,141 @@
+#!/usr/bin/env python3
+"""check-copy [flow-dir]: fail when flow/ holds a personal value or a path that leaves flow/.
+
+Tracked and untracked (not ignored) files are scanned; only tracked files count as paths that exist.
+A path leaves flow/ when a ../ chain resolves above flow/, or when a relative path
+(its first two segments or more) only exists in the repo that holds flow/.
+Known exceptions go in flow/.check-copy-allow, one "<file> <path>" per line.
+Words that must never ship (work names) go in the user's config, outside flow/:
+`deny = [...]` regexes under `[check_copy]` in $QMUX_CONFIG or ~/.config/qmux/config.toml,
+matched case-insensitive as whole words in every file, fixtures included.
+"""
+import os
+import re
+import subprocess
+import sys
+
+# char class keeps this pattern from matching this file itself
+PERSONAL = re.compile(r"/User[s]/")
+PATH = re.compile(r"(?<![\w.~$/-])((?:\.\./)+[\w.*/-]*|[\w.-]+/[\w.*/-]+)")
+SKIP_DIRS = {"fixtures", "target", "node_modules", ".git"}
+
+
+def inside(path, root):
+    return path == root or path.startswith(root + os.sep)
+
+
+def git_lines(cwd, *args):
+    out = subprocess.run(["git", "-C", cwd, *args], capture_output=True, text=True, check=True).stdout
+    return out.split("\0") if "-z" in args else out.splitlines()
+
+
+def tracked_paths(flow):
+    top = git_lines(flow, "rev-parse", "--show-toplevel")[0]
+    paths = set()
+    for rel in filter(None, git_lines(top, "ls-files", "-z")):
+        p = os.path.join(top, rel)
+        while inside(p, top) and p not in paths:
+            paths.add(p)
+            p = os.path.dirname(p)
+    return paths
+
+
+def found(base, segs, tracked):
+    return any(os.path.join(base, *segs[:k]) in tracked for k in range(len(segs), 1, -1))
+
+
+def leaves(token, fdir, flow, parent, tracked):
+    if token.startswith("../"):
+        return not inside(os.path.normpath(os.path.join(fdir, token)), flow)
+    segs = [s for s in token.split("/") if s]
+    if len(segs) < 2 or inside(os.path.normpath(os.path.join(parent, segs[0])), flow):
+        return False
+    d = fdir
+    while inside(d, flow):
+        if found(d, segs, tracked):
+            return False
+        d = os.path.dirname(d)
+    return found(parent, segs, tracked)
+
+
+def load_allow(flow):
+    try:
+        with open(os.path.join(flow, ".check-copy-allow"), encoding="utf-8") as fh:
+            return {tuple(l.split(None, 1)) for l in map(str.strip, fh) if l and not l.startswith("#")}
+    except FileNotFoundError:
+        return set()
+
+
+def config_path():
+    if os.environ.get("QMUX_CONFIG"):
+        return os.environ["QMUX_CONFIG"]
+    xdg = os.environ.get("XDG_CONFIG_HOME") or os.path.join(os.path.expanduser("~"), ".config")
+    return os.path.join(xdg, "qmux", "config.toml")
+
+
+def load_deny():
+    path = config_path()
+    try:
+        with open(path, "rb") as fh:
+            data = fh.read()
+    except FileNotFoundError:
+        return None
+    try:
+        import tomllib
+    except ImportError:
+        if b"check_copy" in data:
+            sys.exit(f"check-copy: {path} has a deny list; python 3.11+ is needed to read it")
+        return None
+    try:
+        words = tomllib.loads(data.decode()).get("check_copy", {}).get("deny", [])
+        if not isinstance(words, list) or not all(isinstance(w, str) and w for w in words):
+            raise ValueError("[check_copy] deny must be a list of non-empty strings")
+        return re.compile(r"\b(?:" + "|".join(f"(?:{w})" for w in words) + r")\b", re.I) if words else None
+    except (tomllib.TOMLDecodeError, ValueError, re.error) as e:
+        sys.exit(f"check-copy: {path}: {e}")
+
+
+def main():
+    flow = os.path.realpath(sys.argv[1] if len(sys.argv) > 1 else ".")
+    parent = os.path.dirname(flow)
+    allow = load_allow(flow)
+    deny = load_deny()
+    tracked = tracked_paths(flow)
+    bad = 0
+    for rel in sorted(filter(None, git_lines(flow, "ls-files", "-z", "--cached", "--others", "--exclude-standard", "--", "."))):
+        if rel == ".check-copy-allow":
+            continue
+        skipped = SKIP_DIRS.intersection(rel.split("/")[:-1])
+        if skipped and not deny:
+            continue
+        f = os.path.join(flow, rel)
+        try:
+            with open(f, encoding="utf-8") as fh:
+                lines = fh.readlines()
+        except (UnicodeDecodeError, OSError):
+            continue
+        fdir = os.path.dirname(f)
+        for n, line in enumerate(lines, 1):
+            m = deny and deny.search(line)
+            if m:
+                print(f"{rel}:{n}: denied word {m.group(0)!r}")
+                bad += 1
+            if skipped:
+                continue
+            m = PERSONAL.search(line)
+            if m:
+                print(f"{rel}:{n}: personal value {m.group(0)!r}")
+                bad += 1
+            for t in PATH.findall(line):
+                if (rel, t) not in allow and leaves(t, fdir, flow, parent, tracked):
+                    print(f"{rel}:{n}: path outside flow/ {t!r}")
+                    bad += 1
+    if bad:
+        print(f"check-copy: {bad} problem(s)", file=sys.stderr)
+        return 1
+    print("check-copy: ok")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

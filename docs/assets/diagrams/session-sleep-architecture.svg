@@ -1,0 +1,158 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1152.559 767.4" width="1152.559" height="767.4">
+<style>svg{--bg:#ffffff;--fg:#1b1f27;--line:#9aa1ab;--accent:#2f5fa7} @media (prefers-color-scheme: dark){svg{--bg:#191d25;--fg:#e3e7ee;--line:#6b717b;--accent:#8fb3ee}}</style>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap');
+  text { font-family: 'Inter', system-ui, sans-serif; }
+  svg {
+    /* Derived from --bg and --fg (overridable via --line, --accent, etc.) */
+    --_text:          var(--fg);
+    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
+    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
+    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
+    --_line:          var(--line, color-mix(in srgb, var(--fg) 50%, var(--bg)));
+    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
+    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
+    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
+    --_group-fill:    var(--bg);
+    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --_inner-stroke:  color-mix(in srgb, var(--fg) 12%, var(--bg));
+    --_key-badge:     color-mix(in srgb, var(--fg) 10%, var(--bg));
+  }
+</style>
+<defs>
+  <marker id="arrowhead" markerWidth="8" markerHeight="5" refX="7" refY="2.5" orient="auto">
+    <polygon points="0 0, 8 2.5, 0 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+  <marker id="arrowhead-start" markerWidth="8" markerHeight="5" refX="1" refY="2.5" orient="auto-start-reverse">
+    <polygon points="8 0, 0 2.5, 8 5" fill="var(--_arrow)" stroke="var(--_arrow)" stroke-width="0.75" stroke-linejoin="round" />
+  </marker>
+</defs>
+<polyline class="edge" data-from="C" data-to="S" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="wt sleep: stop claude,
+term respawn (same pane)" points="408.39125,103.40000000000002 408.39125,231.60000000000002 525.72825,231.60000000000002 525.72825,243.60000000000002" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="S" data-to="F" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="writes" points="500.940625,297.40000000000003 500.940625,309.40000000000003 137.298,309.40000000000003 137.298,404.15000000000003" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="S" data-to="P" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="poses as session:
+sessions/&lt;pid&gt;.json + .key + socket" points="525.72825,297.40000000000003 525.72825,321.4000000000001 341.7395,321.4000000000001 341.73949999999996,404.15000000000003" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="S" data-to="T" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="timer" points="550.515875,297.40000000000003 550.515875,338.3 512.095,338.3 512.095,404.15000000000003" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="S" data-to="D" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="gh_watch frame" points="575.3035,297.40000000000003 575.3035,574.25" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="S" data-to="G" data-style="dotted" data-arrow-start="false" data-arrow-end="true" data-label="daemon down: poll GitHub itself" points="600.091125,297.40000000000003 600.091125,508.40000000000003 703.5155,508.40000000000003 703.5155,678.5 676.9904375,678.5 676.9904375,690.5" fill="none" stroke="var(--_line)" stroke-width="1" stroke-dasharray="4 4" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="D" data-to="G" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="575.3035,628.05 575.3035,678.5 642.5061041666667,678.5 642.5061041666667,690.5" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="O" data-to="S" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="auth + user frame" points="600.60625,103.40000000000002 600.60625,231.60000000000002 575.3035,231.60000000000002 575.3035,243.60000000000002" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="K" data-to="S" data-style="solid" data-arrow-start="false" data-arrow-end="true" points="742.21575,195.60000000000002 742.21575,231.60000000000002 624.8787500000001,231.60000000000002 624.8787500000001,243.60000000000002" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="F" data-to="B" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="watchFolder" points="137.298,457.95000000000005 137.29799999999997,574.25" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="P" data-to="R" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="sid + procStart match" points="341.73949999999996,457.95000000000005 341.73949999999996,574.25" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="S" data-to="W" data-style="solid" data-arrow-start="false" data-arrow-end="true" data-label="events, peer frames" points="624.87875,297.40000000000003 624.87875,321.40000000000003 820.7055,321.40000000000003 820.7054999999999,404.15000000000003" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#arrowhead)" />
+<polyline class="edge" data-from="S" data-to="C2" data-style="thick" data-arrow-start="false" data-arrow-end="true" data-label="cond met: exec
+claude --resume sid 'wake prompt'" points="649.666375,297.40000000000003 649.666375,309.40000000000003 1029.5929999999998,309.40000000000003 1029.5929999999998,404.00000000000006" fill="none" stroke="var(--_line)" stroke-width="2" marker-end="url(#arrowhead)" />
+<g class="edge-label" data-from="C" data-to="S" data-label="wt sleep: stop claude,
+term respawn (same pane)">
+  <rect x="338.39125" y="156.00000000000003" width="139.42000000000002" height="44.6" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="408.10125000000005" y="178.30000000000004" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)"><tspan x="408.10125000000005" dy="-3.3000000000000007">wt sleep: stop claude,</tspan><tspan x="408.10125000000005" dy="14.3">term respawn (same pane)</tspan></text>
+</g>
+<g class="edge-label" data-from="S" data-to="F" data-label="writes">
+  <rect x="113.79799999999999" y="316.40000000000003" width="46.162" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="136.879" y="331.55" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">writes</text>
+</g>
+<g class="edge-label" data-from="S" data-to="P" data-label="poses as session:
+sessions/&lt;pid&gt;.json + .key + socket">
+  <rect x="249.2395" y="328.4000000000001" width="184.56400000000002" height="44.6" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="341.5215" y="350.7000000000001" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)"><tspan x="341.5215" dy="-3.3000000000000007">poses as session:</tspan><tspan x="341.5215" dy="14.3">sessions/&lt;pid&gt;.json + .key + socket</tspan></text>
+</g>
+<g class="edge-label" data-from="S" data-to="T" data-label="timer">
+  <rect x="491.595" y="345.3" width="40.221999999999994" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="511.706" y="360.45" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">timer</text>
+</g>
+<g class="edge-label" data-from="S" data-to="D" data-label="gh_watch frame">
+  <rect x="529.8035" y="515.4" width="90.71200000000002" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="575.1595" y="530.55" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">gh_watch frame</text>
+</g>
+<g class="edge-label" data-from="S" data-to="G" data-label="daemon down: poll GitHub itself">
+  <rect x="624.5155" y="515.4" width="157.83399999999997" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="703.4325" y="530.55" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">daemon down: poll GitHub itself</text>
+</g>
+<g class="edge-label" data-from="O" data-to="S" data-label="auth + user frame">
+  <rect x="551.60625" y="170.3" width="97.84000000000002" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="600.52625" y="185.45000000000002" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">auth + user frame</text>
+</g>
+<g class="edge-label" data-from="F" data-to="B" data-label="watchFolder">
+  <rect x="98.29799999999997" y="486.50000000000006" width="77.05000000000001" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="136.82299999999998" y="501.65000000000003" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">watchFolder</text>
+</g>
+<g class="edge-label" data-from="P" data-to="R" data-label="sid + procStart match">
+  <rect x="283.7395" y="512.8000000000001" width="115.66000000000001" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="341.5695" y="527.95" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">sid + procStart match</text>
+</g>
+<g class="edge-label" data-from="S" data-to="W" data-label="events, peer frames">
+  <rect x="765.2055" y="328.40000000000003" width="110.31400000000002" height="30.3" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="820.3625000000001" y="343.55" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)" dy="3.8499999999999996">events, peer frames</text>
+</g>
+<g class="edge-label" data-from="S" data-to="C2" data-label="cond met: exec
+claude --resume sid 'wake prompt'">
+  <rect x="942.0930000000001" y="316.40000000000003" width="174.466" height="44.6" rx="2" ry="2" fill="var(--bg)" stroke="var(--_inner-stroke)" stroke-width="1" />
+  <text x="1029.326" y="338.70000000000005" text-anchor="middle" font-size="11" font-weight="400" fill="var(--_text-sec)"><tspan x="1029.326" dy="-3.3000000000000007">cond met: exec</tspan><tspan x="1029.326" dy="14.3">claude --resume sid &#39;wake prompt&#39;</tspan></text>
+</g>
+<g class="node" data-id="C" data-label="claude session
+300-650 MB, runs /wt sleep" data-shape="rectangle">
+  <rect x="309.24075000000005" y="49.60000000000001" width="198.301" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="408.39125" y="76.50000000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="408.39125" dy="-3.9000000000000012">claude session</tspan><tspan x="408.39125" dy="16.900000000000002">300-650 MB, runs /wt sleep</tspan></text>
+</g>
+<g class="node" data-id="S" data-label="qflow sleep (pane process)
+~10-25 MB, waits" data-shape="rectangle">
+  <rect x="476.153" y="243.60000000000002" width="198.301" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="575.3035" y="270.5" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="575.3035" dy="-3.9000000000000012">qflow sleep (pane process)</tspan><tspan x="575.3035" dy="16.900000000000002">~10-25 MB, waits</tspan></text>
+</g>
+<g class="node" data-id="F" data-label="sleep/&lt;sid&gt;.json
+pane, cond, prompt, pid" data-shape="rectangle">
+  <rect x="50.00350000000001" y="404.15000000000003" width="174.58899999999997" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="137.298" y="431.05" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="137.298" dy="-3.9000000000000012">sleep/&lt;sid&gt;.json</tspan><tspan x="137.298" dy="16.900000000000002">pane, cond, prompt, pid</tspan></text>
+</g>
+<g class="node" data-id="P" data-label="cross-session registry
+same sid + name, idle" data-shape="rectangle">
+  <rect x="252.59249999999997" y="404.15000000000003" width="178.29399999999998" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="341.73949999999996" y="431.05" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="341.73949999999996" dy="-3.9000000000000012">cross-session registry</tspan><tspan x="341.73949999999996" dy="16.900000000000002">same sid + name, idle</tspan></text>
+</g>
+<g class="node" data-id="T" data-label="local wait
+no network" data-shape="rectangle">
+  <rect x="458.88649999999996" y="404.15000000000003" width="106.41699999999999" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="512.0949999999999" y="431.05" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="512.0949999999999" dy="-3.9000000000000012">local wait</tspan><tspan x="512.0949999999999" dy="16.900000000000002">no network</tspan></text>
+</g>
+<g class="node" data-id="D" data-label="qflow serve daemon
+gh poller, event log" data-shape="rectangle">
+  <rect x="496.53049999999996" y="574.25" width="157.546" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="575.3035" y="601.15" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="575.3035" dy="-3.9000000000000012">qflow serve daemon</tspan><tspan x="575.3035" dy="16.900000000000002">gh poller, event log</tspan></text>
+</g>
+<g class="node" data-id="G" data-label="GitHub API" data-shape="rectangle">
+  <rect x="608.0217708333333" y="690.5" width="103.453" height="36.900000000000006" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="659.7482708333333" y="708.95" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)" dy="4.55">GitHub API</text>
+</g>
+<g class="node" data-id="O" data-label="other sessions
+SendMessage" data-shape="rectangle">
+  <rect x="535.54175" y="49.60000000000001" width="130.12900000000002" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="600.60625" y="76.50000000000001" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="600.60625" dy="-3.9000000000000012">other sessions</tspan><tspan x="600.60625" dy="16.900000000000002">SendMessage</tspan></text>
+</g>
+<g class="node" data-id="K" data-label="input line in pane
+text or Enter" data-shape="rectangle">
+  <rect x="673.44625" y="141.8" width="137.539" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="742.21575" y="168.70000000000002" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="742.21575" dy="-3.9000000000000012">input line in pane</tspan><tspan x="742.21575" dy="16.900000000000002">text or Enter</tspan></text>
+</g>
+<g class="node" data-id="B" data-label="Herdr qsidebar card
+z sleeping: PR 1054 review" data-shape="rectangle">
+  <rect x="40" y="574.25" width="194.59599999999995" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="137.29799999999997" y="601.15" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="137.29799999999997" dy="-3.9000000000000012">Herdr qsidebar card</tspan><tspan x="137.29799999999997" dy="16.900000000000002">z sleeping: PR 1054 review</tspan></text>
+</g>
+<g class="node" data-id="R" data-label="qflow role
+counts member live" data-shape="rectangle">
+  <rect x="265.18949999999995" y="574.25" width="153.10000000000002" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="341.73949999999996" y="601.15" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="341.73949999999996" dy="-3.9000000000000012">qflow role</tspan><tspan x="341.73949999999996" dy="16.900000000000002">counts member live</tspan></text>
+</g>
+<g class="node" data-id="W" data-label="sleep/&lt;sid&gt;.wake.md: unread
+moved to .woke.md on wake,
+read by resumed claude" data-shape="rectangle">
+  <rect x="714.5155" y="404.15000000000003" width="212.37999999999997" height="70.7" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="820.7054999999999" y="439.50000000000006" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="820.7054999999999" dy="-12.350000000000001">sleep/&lt;sid&gt;.wake.md: unread</tspan><tspan x="820.7054999999999" dy="16.900000000000002">moved to .woke.md on wake,</tspan><tspan x="820.7054999999999" dy="16.900000000000002">read by resumed claude</tspan></text>
+</g>
+<g class="node" data-id="C2" data-label="claude session
+same sid, role kept" data-shape="rectangle">
+  <rect x="954.8955" y="404.00000000000006" width="149.395" height="53.800000000000004" rx="0" ry="0" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="0.75" />
+  <text x="1029.593" y="430.90000000000003" text-anchor="middle" font-size="13" font-weight="500" fill="var(--_text)"><tspan x="1029.593" dy="-3.9000000000000012">claude session</tspan><tspan x="1029.593" dy="16.900000000000002">same sid, role kept</tspan></text>
+</g>
+</svg>

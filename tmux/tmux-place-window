@@ -1,0 +1,126 @@
+#!/usr/bin/env bash
+# tmux-place-window: keep windows of the same repo next to each other, main
+# worktree first.
+#
+# Hooked on after-new-window. Derives a repo key from the new window's current
+# path and moves the window into that repo's block: main-worktree windows land
+# after the last main window (before any linked worktree), linked-worktree
+# windows land at the end of the block. So a repo block always reads
+# `main, main, wt-a, wt-b`.
+#
+# Windows whose path is not in a git repo (home, ~/.config, /tmp) are left
+# exactly where tmux put them.
+set -euo pipefail
+
+win="${1:-}"
+[ -n "$win" ] || exit 0
+[ "${2:-}" != "1" ] || exit 0
+
+# path -> "<repo key> <0|1 linked worktree>", empty when not in a git repo.
+# --git-common-dir resolves to the MAIN repo's .git even from inside a linked
+# worktree, so worktrees group with their parent repo. The dir string itself is
+# the key - no need to derive the repo root from it. --git-dir differs from it
+# exactly when the path is a linked worktree (.git/worktrees/<name>).
+repo_info() {
+  local common gitdir
+  [ -n "$1" ] || return 0
+  { read -r common; read -r gitdir; } < <(
+    git -C "$1" rev-parse --path-format=absolute --git-common-dir --git-dir 2>/dev/null
+  ) || true
+  [ -n "${common:-}" ] || return 0
+  if [ "$common" = "${gitdir:-}" ]; then
+    printf '%s 0\n' "$common"
+  else
+    printf '%s 1\n' "$common"
+  fi
+}
+
+# One "<window id> <path>" line per window, from its first pane that is not the
+# sidebar: a window resolves #{pane_current_path} to its ACTIVE pane, which is
+# the sidebar (cwd $HOME) whenever it has focus. Sidebar-only window => no line.
+# tmux: pane_current_path is empty while a new shell starts => fall back to the -c start dir
+us=$(printf '\037')
+paths="$(
+  tmux list-panes -a -F "#{window_id}${us}#{pane_title}${us}#{?pane_current_path,#{pane_current_path},#{pane_start_path}}" |
+    awk -F "$us" '$2 != "Sidebar" && !seen[$1]++ { print $1 " " $3 }'
+)"
+path_of() { awk -v id="$1" '$1 == id { sub(/^[^ ]+ /, ""); print; exit }' <<<"$paths"; }
+
+win_id="$(tmux display-message -p -t "$win" '#{window_id}')"
+session="$(tmux display-message -p -t "$win" '#{session_id}')"
+read -r key is_wt < <(repo_info "$(path_of "$win_id")") || true
+[ -n "${key:-}" ] || exit 0
+
+# Walk the session in index order, collecting the same-repo block: its first
+# window, its last window, its last main-worktree window, plus the windows
+# sitting directly before ours and directly before the block (for no-op checks).
+block_first=""
+block_first_prev=""
+block_last=""
+last_main=""
+prev=""
+last_seen=""
+while read -r id; do
+  if [ "$id" = "$win_id" ]; then
+    prev="$last_seen"
+  else
+    read -r k w < <(repo_info "$(path_of "$id")") || true
+    if [ "${k:-}" = "$key" ]; then
+      if [ -z "$block_first" ]; then
+        block_first="$id"
+        block_first_prev="$last_seen"
+      fi
+      block_last="$id"
+      [ "${w:-}" = "1" ] || last_main="$id"
+    fi
+  fi
+  last_seen="$id"
+done < <(tmux list-windows -t "$session" -F '#{window_id}')
+
+[ -n "$block_first" ] || exit 0
+
+if [ "$is_wt" = "1" ]; then
+  # Linked worktree: tail of the block.
+  target="$block_last"
+  flag="-a"
+elif [ -n "$last_main" ]; then
+  # Main worktree, block already has main windows: right after the last one.
+  target="$last_main"
+  flag="-a"
+else
+  # Main worktree, block is all linked worktrees: head of the block.
+  target="$block_first"
+  flag="-b"
+fi
+
+# Insert after window $after ("" = session head). A lead/follow group (leader,
+# then @wt_group-tagged followers that wt placed, maybe from other repos) must
+# stay contiguous, so never land right before a tagged window: skip past it.
+if [ "$flag" = "-a" ]; then
+  after="$target"
+else
+  after="$block_first_prev"
+  [ "$after" != "$win_id" ] || after="$prev"
+fi
+others="$(tmux list-windows -t "$session" -F '#{window_id} #{@wt_group}' | awk -v w="$win_id" '$1 != w')"
+next_of() {
+  if [ -z "$1" ]; then head -1 <<<"$others"; else awk -v id="$1" 'f { print; exit } $1 == id { f = 1 }' <<<"$others"; fi
+}
+while read -r nid ntag < <(next_of "$after") && [ -n "${ntag:-}" ]; do
+  after="$nid"
+done
+
+[ "$after" != "$prev" ] || exit 0
+if [ -z "$after" ]; then
+  flag="-b"
+  target="$(head -1 <<<"$others" | cut -d' ' -f1)"
+else
+  flag="-a"
+  target="$after"
+fi
+
+# move-window selects the moved window unless -d, and -d on the active window
+# drops focus from it: -d only for a background window
+keep=()
+[ "$(tmux display -p -t "$win_id" '#{window_active}')" = 1 ] || keep=(-d)
+tmux move-window "${keep[@]}" "$flag" -s "$win_id" -t "$target"

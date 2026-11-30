@@ -1,0 +1,14 @@
+flowchart TD
+  C["claude session<br/>300-650 MB, runs /wt sleep"] -->|"wt sleep: stop claude,<br/>term respawn (same pane)"| S["qflow sleep (pane process)<br/>~10-25 MB, waits"]
+  S -->|"writes"| F["sleep/&lt;sid&gt;.json<br/>pane, cond, prompt, pid"]
+  S -->|"poses as session:<br/>sessions/&lt;pid&gt;.json + .key + socket"| P["cross-session registry<br/>same sid + name, idle"]
+  S -->|"timer"| T["local wait<br/>no network"]
+  S -->|"gh_watch frame"| D["qflow serve daemon<br/>gh poller, event log"]
+  S -.->|"daemon down: poll GitHub itself"| G["GitHub API"]
+  D --> G
+  O["other sessions<br/>SendMessage"] -->|"auth + user frame"| S
+  K["input line in pane<br/>text or Enter"] --> S
+  F -->|"watchFolder"| B["Herdr qsidebar card<br/>z sleeping: PR 1054 review"]
+  P -->|"sid + procStart match"| R["qflow role<br/>counts member live"]
+  S -->|"events, peer frames"| W["sleep/&lt;sid&gt;.wake.md: unread<br/>moved to .woke.md on wake,<br/>read by resumed claude"]
+  S ==>|"cond met: exec<br/>claude --resume sid 'wake prompt'"| C2["claude session<br/>same sid, role kept"]

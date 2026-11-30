@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# require-main-checkout [dir]: exit 1 inside a linked git worktree unless FORCE=1
+set -euo pipefail
+
+dir="${1:-.}"
+[ "${FORCE:-}" = 1 ] && exit 0
+dirs="$(git -C "$dir" rev-parse --path-format=absolute --git-dir --git-common-dir 2>/dev/null)" || exit 0
+if [ "$(sed -n 1p <<<"$dirs")" != "$(sed -n 2p <<<"$dirs")" ]; then
+  echo "refusing to install from a worktree ($(git -C "$dir" rev-parse --show-toplevel)); run from the main checkout, or FORCE=1" >&2
+  exit 1
+fi

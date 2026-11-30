@@ -5,3 +5,5 @@ CLAUDE.local.md
 node_modules/
 .claude-plugin/types/
 worktree/
+.bin/
+target/

@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+keys=${1:?usage: install-prefix-keys <keys.json>}
+[ -f "$keys" ] || { echo "no $keys yet: start herdr-app once, then rerun" >&2; exit 0; }
+# a symlinked keys.json (dotfiles) => write the target, so the mv below keeps the link
+keys=$(realpath "$keys")
+
+tmp=$(mktemp "$keys.XXXXXX")
+trap 'rm -f "$tmp"' EXIT
+jq '.global //= {}
+  | .global["ctrl-space"] //= "mod.open:qprefix"
+  | .global["f12"] //= "mod.open:qprefix"
+  | .global["cmd-shift-b"] //= "layout.toggle:panel"
+  | .global["cmd-ctrl-["] //= "qsidebar.back"
+  | .global["cmd-ctrl-]"] //= "qsidebar.forward"
+  | .["layout:qflow"] //= {}
+  | .["layout:qflow"]["ctrl-h"] //= "qprefix.go-left"
+  | .["layout:qflow"]["ctrl-j"] //= "qprefix.go-down"
+  | .["layout:qflow"]["ctrl-k"] //= "qprefix.go-up"
+  | .["layout:qflow"]["ctrl-l"] //= "qprefix.go-right"
+  | if .global["cmd-n"] == "space.new" then del(.global["cmd-n"]) else . end' "$keys" >"$tmp"
+
+if cmp -s "$tmp" "$keys"; then
+  rm -f "$tmp"
+else
+  mv "$tmp" "$keys"
+  echo "updated the qflow keys in $keys"
+fi
+
+for kv in global.ctrl-space=mod.open:qprefix global.f12=mod.open:qprefix global.cmd-shift-b=layout.toggle:panel global.cmd-ctrl-[=qsidebar.back global.cmd-ctrl-]=qsidebar.forward \
+  layout:qflow.ctrl-h=qprefix.go-left layout:qflow.ctrl-j=qprefix.go-down layout:qflow.ctrl-k=qprefix.go-up layout:qflow.ctrl-l=qprefix.go-right; do
+  sk=${kv%%=*} want=${kv#*=}
+  s=${sk%%.*} k=${sk#*.}
+  v=$(jq -r --arg s "$s" --arg k "$k" '.[$s][$k]' "$keys")
+  [ "$v" = "$want" ] || echo "warning: $s $k is bound to $v in $keys, not $want" >&2
+done

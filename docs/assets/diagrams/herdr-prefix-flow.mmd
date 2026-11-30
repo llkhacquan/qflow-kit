@@ -1,0 +1,9 @@
+flowchart TD
+  A["press ctrl-space or F12<br/>Herdr keys.json"] --> B["qprefix popup opens, invisible<br/>takes keyboard focus<br/>bottom bar lists every key"]
+  B --> C{"next key"}
+  C -->|"in table (c % x z 1-9 ...)"| D["run Herdr command<br/>tab.new, pane.split ..."]
+  C -->|"Space"| E["send ctrl-space<br/>to the terminal"]
+  C -->|"Esc, unknown key, click outside"| F["close, do nothing"]
+  D --> G["closeOverlay<br/>focus back to terminal<br/>bar shows common keys again"]
+  E --> G
+  F --> G

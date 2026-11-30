@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 772.9739999999999 500" width="772.9739999999999" height="500">
+<style>svg{--bg:#ffffff;--fg:#1b1f27;--line:#9aa1ab;--accent:#2f5fa7} @media (prefers-color-scheme: dark){svg{--bg:#191d25;--fg:#e3e7ee;--line:#6b717b;--accent:#8fb3ee}}</style>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap');
+  text { font-family: 'Inter', system-ui, sans-serif; }
+  svg {
+    /* Derived from --bg and --fg (overridable via --line, --accent, etc.) */
+    --_text:          var(--fg);
+    --_text-sec:      var(--muted, color-mix(in srgb, var(--fg) 60%, var(--bg)));
+    --_text-muted:    var(--muted, color-mix(in srgb, var(--fg) 40%, var(--bg)));
+    --_text-faint:    color-mix(in srgb, var(--fg) 25%, var(--bg));
+    --_line:          var(--line, color-mix(in srgb, var(--fg) 50%, var(--bg)));
+    --_arrow:         var(--accent, color-mix(in srgb, var(--fg) 85%, var(--bg)));
+    --_node-fill:     var(--surface, color-mix(in srgb, var(--fg) 3%, var(--bg)));
+    --_node-stroke:   var(--border, color-mix(in srgb, var(--fg) 20%, var(--bg)));
+    --_group-fill:    var(--bg);
+    --_group-hdr:     color-mix(in srgb, var(--fg) 5%, var(--bg));
+    --_inner-stroke:  color-mix(in srgb, var(--fg) 12%, var(--bg));
+    --_key-badge:     color-mix(in srgb, var(--fg) 10%, var(--bg));
+  }
+</style>
+<defs>
+  <marker id="seq-arrow" markerWidth="8" markerHeight="5" refX="8" refY="2.5" orient="auto-start-reverse">
+    <polygon points="0 0, 8 2.5, 0 5" fill="var(--_arrow)" />
+  </marker>
+  <marker id="seq-arrow-open" markerWidth="8" markerHeight="5" refX="8" refY="2.5" orient="auto-start-reverse">
+    <polyline points="0 0, 8 2.5, 0 5" fill="none" stroke="var(--_arrow)" stroke-width="1" />
+  </marker>
+</defs>
+<line class="lifeline" data-actor="CL" x1="86.248" y1="70" x2="86.248" y2="470" stroke="var(--_line)" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="WT" x1="226.248" y1="70" x2="226.248" y2="470" stroke="var(--_line)" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="SL" x1="366.248" y1="70" x2="366.248" y2="470" stroke="var(--_line)" stroke-width="0.75" stroke-dasharray="6 4" />
+<line class="lifeline" data-actor="SRC" x1="566.909" y1="70" x2="566.909" y2="470" stroke="var(--_line)" stroke-width="0.75" stroke-dasharray="6 4" />
+<g class="message" data-from="CL" data-to="WT" data-label="wt sleep --gh PR-1054 --prompt P" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="86.248" y1="90" x2="226.248" y2="90" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="156.248" y="80" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">wt sleep --gh PR-1054 --prompt P</text>
+</g>
+<g class="message" data-from="WT" data-to="CL" data-label="SIGTERM x3, transcript flushed" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="226.248" y1="130" x2="86.248" y2="130" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="156.248" y="120" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">SIGTERM x3, transcript flushed</text>
+</g>
+<g class="message" data-from="WT" data-to="SL" data-label="term respawn / tmux respawn-pane" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="226.248" y1="170" x2="366.248" y2="170" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="296.248" y="160" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">term respawn / tmux respawn-pane</text>
+</g>
+<g class="message" data-from="SL" data-to="SL" data-label="write sleep/A.json, register as peer, draw screen" data-line-style="solid" data-arrow-head="filled" data-self="true">
+  <polyline points="366.248,210 396.248,210 396.248,230 366.248,230" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="404.248" y="220" font-size="11" text-anchor="start" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">write sleep/A.json, register as peer, draw screen</text>
+</g>
+<g class="message" data-from="SL" data-to="SRC" data-label="wait (no claude process alive)" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="366.248" y1="280" x2="566.909" y2="280" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="466.57849999999996" y="270" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">wait (no claude process alive)</text>
+</g>
+<g class="message" data-from="SRC" data-to="SL" data-label="review by bot" data-line-style="dashed" data-arrow-head="filled" data-self="false">
+  <line x1="566.909" y1="320" x2="366.248" y2="320" stroke="var(--_line)" stroke-width="1" stroke-dasharray="6 4" marker-end="url(#seq-arrow)" />
+  <text x="466.57849999999996" y="310" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">review by bot</text>
+</g>
+<g class="message" data-from="SL" data-to="SL" data-label="event to wake file, unregister, remove sleep/A.json, wake.md to woke.md" data-line-style="solid" data-arrow-head="filled" data-self="true">
+  <polyline points="366.248,360 396.248,360 396.248,380 366.248,380" fill="none" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="404.248" y="370" font-size="11" text-anchor="start" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">event to wake file, unregister, remove sleep/A.json, wake.md to woke.md</text>
+</g>
+<g class="message" data-from="SL" data-to="CL" data-label="exec claude --resume A &quot;[wake] gh review, read woke.md. Own note: P&quot;" data-line-style="solid" data-arrow-head="filled" data-self="false">
+  <line x1="366.248" y1="430" x2="86.248" y2="430" stroke="var(--_line)" stroke-width="1" marker-end="url(#seq-arrow)" />
+  <text x="226.248" y="420" font-size="11" text-anchor="middle" font-weight="400" fill="var(--_text-muted)" dy="3.8499999999999996">exec claude --resume A &quot;[wake] gh review, read woke.md. Own note: P&quot;</text>
+</g>
+<g class="actor" data-id="CL" data-label="claude (sid A)" data-type="participant">
+  <rect x="30" y="30" width="112.49600000000001" height="40" rx="4" ry="4" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="86.248" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="var(--_text)" dy="4.55">claude (sid A)</text>
+</g>
+<g class="actor" data-id="WT" data-label="wt sleep" data-type="participant">
+  <rect x="185.93149999999997" y="30" width="80.63300000000001" height="40" rx="4" ry="4" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="226.248" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="var(--_text)" dy="4.55">wt sleep</text>
+</g>
+<g class="actor" data-id="SL" data-label="qflow sleep" data-type="participant">
+  <rect x="317.0395" y="30" width="98.41699999999999" height="40" rx="4" ry="4" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="366.248" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="var(--_text)" dy="4.55">qflow sleep</text>
+</g>
+<g class="actor" data-id="SRC" data-label="cond source (timer, gh, input line)" data-type="participant">
+  <rect x="455.4565" y="30" width="222.90499999999994" height="40" rx="4" ry="4" fill="var(--_node-fill)" stroke="var(--_node-stroke)" stroke-width="1" />
+  <text x="566.909" y="50" font-size="13" text-anchor="middle" font-weight="500" fill="var(--_text)" dy="4.55">cond source (timer, gh, input line)</text>
+</g>
+</svg>

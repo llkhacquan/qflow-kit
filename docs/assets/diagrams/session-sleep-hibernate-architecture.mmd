@@ -1,0 +1,16 @@
+flowchart TD
+  A["qflow hibernate<br/>launchd agent, every 1 min"]
+  R["~/.claude/sessions/pid.json<br/>status shell + since"]
+  W["qflow/waits/sid-pid.json<br/>gh-wait args + cursor"]
+  P["ps process tree<br/>children of claude"]
+  T["wt sleep --terminal<br/>stop claude, run sleeper"]
+  S["qflow sleep<br/>~36 MB, same session id"]
+  C["claude --resume<br/>reads woke.md"]
+  Q["qsidebar card<br/>snowflake hibernating"]
+  A -->|reads| R
+  A -->|reads| W
+  A -->|checks only gh-wait| P
+  A -->|gate passed| T
+  T -->|respawns pane| S
+  S -->|sleep record| Q
+  S -->|PR event, message, board answer, Enter| C

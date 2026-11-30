@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Run after each Claude Code upgrade: a real `claude -p` SendMessage must still
+# reach a `qflow sleep` sleeper. The sleeper fakes the undocumented receiving
+# side of the cross-session protocol (registry entry, .key file, frame JSON).
+# Costs one small haiku call. QFLOW=<binary> tests a build that is not installed.
+set -euo pipefail
+
+qflow=${QFLOW:-qflow}
+name="sleep-peer-check-$$"
+sid="$name"
+nonce="ping-$RANDOM$RANDOM"
+dir="$HOME/.local/state/qflow/sleep"
+wake="$dir/$sid.wake.md"
+
+"$qflow" sleep --sid "$sid" --name "$name" --cmd true </dev/null >/dev/null 2>&1 &
+sleeper=$!
+cleanup() {
+  kill "$sleeper" 2>/dev/null || true
+  rm -f "$wake" "$dir/$sid.log" "$dir/$sid.json"
+}
+trap cleanup EXIT
+
+for _ in $(seq 50); do
+  [ -f "$HOME/.claude/sessions/$sleeper.json" ] && break
+  sleep 0.1
+done
+[ -f "$HOME/.claude/sessions/$sleeper.json" ] || { echo "FAIL  sleeper did not register"; exit 1; }
+
+claude -p --model haiku --allowedTools ListAgents,SendMessage -- \
+  "Use SendMessage to send the message '$nonce' to the session named $name. Reply with the tool result only." \
+  >/dev/null 2>&1 || true
+
+for _ in $(seq 100); do
+  kill -0 "$sleeper" 2>/dev/null || break
+  sleep 0.1
+done
+if grep -q "$nonce" "$wake" 2>/dev/null; then
+  echo "PASS  SendMessage reached the sleeper ($(claude --version 2>/dev/null | head -n1))"
+else
+  echo "FAIL  message not in $wake; see $dir/$sid.log"
+  exit 1
+fi

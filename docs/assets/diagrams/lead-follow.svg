@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 400" width="640" height="400" role="img" aria-labelledby="t d">
+  <title id="t">One leader session spawns follower sessions in worktrees and relays their questions to the user</title>
+  <desc id="d">The user talks only to the leader session. The leader writes a brief per ticket and runs wt new with -t and -G, which creates a worktree and tmux window per follower and starts claude with /follow. Each follower runs task-flow against GitHub, Linear and Slack, and sends QUESTION, MERGE?, DONE and INFO messages to the leader with SendMessage. The leader answers with SendMessage, hands out one merge slot at a time, and tracks every follower in children.md.</desc>
+  <style>
+    .box { fill: #f4f6fa; stroke: #4a5568; stroke-width: 1.2; }
+    .hot { fill: #e8f0fe; stroke: #2b6cb0; stroke-width: 1.6; }
+    .name { font: 600 13px -apple-system, Segoe UI, sans-serif; fill: #1a202c; }
+    .sub { font: 11px -apple-system, Segoe UI, sans-serif; fill: #4a5568; }
+    .edge { stroke: #4a5568; stroke-width: 1.2; fill: none; }
+    .msg { stroke: #2b6cb0; stroke-width: 1.2; fill: none; stroke-dasharray: 5 4; }
+    .lbl { font: 11px ui-monospace, Menlo, monospace; fill: #2d3748; }
+    .head { fill: #4a5568; }
+    .mhead { fill: #2b6cb0; }
+    @media (prefers-color-scheme: dark) {
+      .box { fill: #1f2630; stroke: #a0aec0; }
+      .hot { fill: #1c2b44; stroke: #63b3ed; }
+      .name { fill: #edf2f7; }
+      .sub { fill: #a0aec0; }
+      .edge { stroke: #a0aec0; }
+      .msg { stroke: #63b3ed; }
+      .lbl { fill: #e2e8f0; }
+      .head { fill: #a0aec0; }
+      .mhead { fill: #63b3ed; }
+    }
+  </style>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" class="head"/>
+    </marker>
+    <marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" class="mhead"/>
+    </marker>
+  </defs>
+
+  <rect class="box" x="250" y="10" width="140" height="40" rx="6"/>
+  <text class="name" x="320" y="35" text-anchor="middle">user</text>
+
+  <line class="edge" x1="320" y1="50" x2="320" y2="86" marker-start="url(#a)" marker-end="url(#a)"/>
+  <text class="lbl" x="330" y="72">one question at a time</text>
+
+  <rect class="hot" x="200" y="88" width="240" height="62" rx="6"/>
+  <text class="name" x="320" y="110" text-anchor="middle">leader (lead)</text>
+  <text class="sub" x="320" y="127" text-anchor="middle">briefs, children.md, merge slot</text>
+  <text class="sub" x="320" y="142" text-anchor="middle">never edits code</text>
+
+  <line class="edge" x1="240" y1="150" x2="110" y2="236" marker-end="url(#a)"/>
+  <line class="edge" x1="320" y1="150" x2="320" y2="236" marker-end="url(#a)"/>
+  <line class="edge" x1="400" y1="150" x2="530" y2="236" marker-end="url(#a)"/>
+  <text class="lbl" x="40" y="192">wt new -t -G</text>
+
+  <path class="msg" d="M150,236 C190,200 230,180 262,152" marker-end="url(#m)"/>
+  <path class="msg" d="M490,236 C450,200 410,180 378,152" marker-end="url(#m)"/>
+  <text class="lbl" x="490" y="164">SendMessage</text>
+  <text class="lbl" x="490" y="178">QUESTION</text>
+  <text class="lbl" x="490" y="192">MERGE? DONE INFO</text>
+
+  <rect class="box" x="30" y="238" width="160" height="62" rx="6"/>
+  <text class="name" x="110" y="260" text-anchor="middle">follower A</text>
+  <text class="sub" x="110" y="277" text-anchor="middle">worktree + tmux window</text>
+  <text class="sub" x="110" y="292" text-anchor="middle">follow + task-flow</text>
+
+  <rect class="box" x="240" y="238" width="160" height="62" rx="6"/>
+  <text class="name" x="320" y="260" text-anchor="middle">follower B</text>
+  <text class="sub" x="320" y="277" text-anchor="middle">worktree + tmux window</text>
+  <text class="sub" x="320" y="292" text-anchor="middle">follow + task-flow</text>
+
+  <rect class="box" x="450" y="238" width="160" height="62" rx="6"/>
+  <text class="name" x="530" y="260" text-anchor="middle">follower C</text>
+  <text class="sub" x="530" y="277" text-anchor="middle">worktree + tmux window</text>
+  <text class="sub" x="530" y="292" text-anchor="middle">follow + task-flow</text>
+
+  <line class="edge" x1="110" y1="300" x2="110" y2="346" marker-end="url(#a)"/>
+  <line class="edge" x1="320" y1="300" x2="320" y2="346" marker-end="url(#a)"/>
+  <line class="edge" x1="530" y1="300" x2="530" y2="346" marker-end="url(#a)"/>
+
+  <rect class="box" x="30" y="348" width="580" height="40" rx="6"/>
+  <text class="name" x="320" y="366" text-anchor="middle">GitHub PR, Linear ticket, Slack review thread</text>
+  <text class="sub" x="320" y="381" text-anchor="middle">leader checks these before it believes a DONE</text>
+</svg>

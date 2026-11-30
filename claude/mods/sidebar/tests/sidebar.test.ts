@@ -723,12 +723,12 @@ test('a card draws its folder and status in the top border, at the pane width', 
 })
 
 test('the folder shows with its parent, and alone when the border has no room', () => {
-  expect(folderName('/work/custody/fxi', 20)).toBe('custody/fxi')
-  expect(folderName('/work/custody/fxi', 8)).toBe('fxi')
-  expect(folderName('/work/custody/fxi', 2)).toBe('f…')
+  expect(folderName('/work/servers/fxi', 20)).toBe('servers/fxi')
+  expect(folderName('/work/servers/fxi', 8)).toBe('fxi')
+  expect(folderName('/work/servers/fxi', 2)).toBe('f…')
   expect(folderName('/work', 20)).toBe('work')
   expect(folderName('/', 20)).toBe('')
-  expect(drawn([card({ sessionId: 'a', cwd: '/work/custody/a-long-folder-name' })], 30, 'me')[0]).toBe('╭ a-long-folder-name ── idle ╮')
+  expect(drawn([card({ sessionId: 'a', cwd: '/work/servers/a-long-folder-name' })], 30, 'me')[0]).toBe('╭ a-long-folder-name ── idle ╮')
 })
 
 test('an age reads in minutes, hours, then days, and stays empty under a minute or with no start', () => {

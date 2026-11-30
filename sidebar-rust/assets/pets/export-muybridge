@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# Usage: export-muybridge cat
+# Fetches a Muybridge Animal Locomotion plate (1887, public domain) from Wikimedia Commons,
+# cuts silhouettes with muybridge-<animal>.html?export in headless Chrome, writes every frame to
+# muybridge-<plate>/out/ (for the preview page) and the run loop to <animal>/run-N.png.
+#   cat: plate 719 "Cat galloping", 20 photos, run = one stride (photos 5-14)
+set -euo pipefail
+dir=$(cd "$(dirname "$0")" && pwd)
+case ${1:-} in
+  cat) plate=719 n=20 first=4 count=10 file='Cat_galloping_(rbm-QP301M8-1887-719a~%d).jpg' ;;
+  *) echo "usage: $0 cat" >&2; exit 2 ;;
+esac
+src=$dir/muybridge-$plate
+chrome=${CHROME:-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"}
+mkdir -p "$src/out" "$dir/$1"
+for i in $(seq 1 "$n"); do
+  f=$(printf '%s/f%02d.jpg' "$src" "$i")
+  [[ -s $f ]] && continue
+  # full-size upload.wikimedia.org URLs rate-limit into an HTML error page; FilePath?width does not
+  curl -fsSL -A "qflow-pet-art/1.0 (${CONTACT_URL:?set CONTACT_URL, wikimedia wants a contact in the user agent})" -o "$f" \
+    "https://commons.wikimedia.org/wiki/Special:FilePath/$(printf "$file" "$i")?width=1000"
+  sleep 1.5
+done
+"$chrome" --headless=new --disable-gpu --no-first-run --allow-file-access-from-files \
+  --virtual-time-budget=120000 --dump-dom "file://$dir/muybridge-$1.html?export" 2>/dev/null |
+  python3 -I -c '
+import base64, html, json, os, re, shutil, sys
+root, animal, plate, first, count = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4]), int(sys.argv[5])
+m = re.search(r"<pre id=\"export\">(.*?)</pre>", sys.stdin.read(), re.S)
+if not m:
+    sys.exit("export-muybridge: no export block in the page")
+out = os.path.join(root, f"muybridge-{plate}", "out")
+for name, url in json.loads(html.unescape(m.group(1)))["frames"].items():
+    with open(os.path.join(out, name + ".png"), "wb") as f:
+        f.write(base64.b64decode(url.split(",", 1)[1]))
+for k in range(count):
+    dst = os.path.join(root, animal, f"run-{k}.png")
+    shutil.copy(os.path.join(out, f"run-{k + first}.png"), dst)
+    print(dst)
+' "$dir" "$1" "$plate" "$first" "$count"

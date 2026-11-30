@@ -1,0 +1,1 @@
+{ "name": "qdesk", "version": "0.1.0", "description": "Desktop app helpers: context meter in the footer and above the prompt", "types": "./types/index.d.ts" }

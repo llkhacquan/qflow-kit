@@ -1,0 +1,20 @@
+sequenceDiagram
+  participant U as User
+  participant S as qsidebar
+  participant H as Herdr qboard
+  participant Q as qflow qboard send
+  participant M as qboard mod (Claude)
+  participant C as Claude
+  C->>M: ask Q7
+  M->>M: save sid.json
+  M-->>S: watchFolder fires, new id Q7
+  S->>H: layout.show panel, select qboard
+  M-->>H: watchFolder fires
+  H->>U: card Q7 in panel
+  U->>H: press option 2
+  H->>H: lock card "sent, waiting"
+  H->>Q: exec sid {"id":"Q7","option":2}
+  Q->>M: line in sid.inbox.jsonl
+  M->>M: mark answered, save
+  M-->>H: watchFolder fires, card leaves, lock clears
+  M->>C: prompt "Q7 2 (label)" (queued if busy)

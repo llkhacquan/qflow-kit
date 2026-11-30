@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Usage: export-pets [pets.html|sprites.html]
+# Renders the page with ?export in headless Chrome and writes <pet>/<anim>-<i>.png next to it.
+set -euo pipefail
+dir=$(cd "$(dirname "$0")" && pwd)
+chrome=${CHROME:-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"}
+"$chrome" --headless=new --disable-gpu --no-first-run --allow-file-access-from-files \
+  --virtual-time-budget=30000 --dump-dom "file://$dir/${1:-pets.html}?export" 2>/dev/null |
+  python3 -I -c '
+import base64, html, json, os, re, sys
+dom = sys.stdin.read()
+m = re.search(r"<pre id=\"export\">(.*?)</pre>", dom, re.S)
+if not m:
+    sys.exit("export-pets: no export block in the page")
+root = sys.argv[1]
+for name, url in json.loads(html.unescape(m.group(1))).items():
+    path = os.path.join(root, name + ".png")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "wb") as f:
+        f.write(base64.b64decode(url.split(",", 1)[1]))
+    print(path)
+' "$dir"

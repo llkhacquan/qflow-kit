@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 360" width="480" height="360" role="img" aria-labelledby="t d">
+  <title id="t">The qdesk meter reads only engine numbers and draws in two desktop spots</title>
+  <desc id="d">session.start, session.attach and session.measure make qdesk read context tokens, the window and the model name into one atom. On the desktop surface it pins a footer status line with a colored dot and draws a band above the prompt with the logo and a 20-segment bar; on the terminal it clears the status and passes the band.</desc>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+  <style>
+    .box { fill: #f4f6fa; stroke: #4a5568; stroke-width: 1.2; }
+    .hot { fill: #e8f0fe; stroke: #2b6cb0; stroke-width: 1.6; }
+    .off { fill: none; stroke: #a0aec0; stroke-width: 1.2; stroke-dasharray: 4 3; }
+    .name { font: 600 13px -apple-system, Segoe UI, sans-serif; fill: #1a202c; }
+    .sub { font: 11px -apple-system, Segoe UI, sans-serif; fill: #4a5568; }
+    .lbl { font: 11px ui-monospace, Menlo, monospace; fill: #2d3748; }
+    .life { stroke: #a0aec0; stroke-width: 1; stroke-dasharray: 3 4; }
+    .ln { fill: none; stroke: #4a5568; stroke-width: 1.3; }
+    .dash { stroke-dasharray: 4 3; }
+    .head { fill: #4a5568; }
+    @media (prefers-color-scheme: dark) {
+      .box { fill: #1f2630; stroke: #a0aec0; }
+      .hot { fill: #1c2b44; stroke: #63b3ed; }
+      .off { stroke: #4a5568; }
+      .name { fill: #edf2f7; }
+      .sub { fill: #a0aec0; }
+      .lbl { fill: #e2e8f0; }
+      .life { stroke: #4a5568; }
+      .ln { stroke: #a0aec0; }
+      .head { fill: #a0aec0; }
+    }
+  </style>
+
+  <rect class="box" x="10" y="16" width="140" height="48" rx="4"/>
+  <text class="name" x="80" y="37" text-anchor="middle">session.start</text>
+  <text class="sub" x="80" y="53" text-anchor="middle">and session.attach</text>
+  <rect class="box" x="170" y="16" width="140" height="48" rx="4"/>
+  <text class="name" x="240" y="37" text-anchor="middle">session.measure</text>
+  <text class="sub" x="240" y="53" text-anchor="middle">context changed</text>
+  <rect class="box" x="330" y="16" width="140" height="48" rx="4"/>
+  <text class="name" x="400" y="37" text-anchor="middle">$.session.model()</text>
+  <text class="sub" x="400" y="53" text-anchor="middle">/model name</text>
+
+  <line class="ln" x1="80" y1="64" x2="190" y2="124" marker-end="url(#a)"/>
+  <line class="ln" x1="240" y1="64" x2="240" y2="124" marker-end="url(#a)"/>
+  <line class="ln" x1="400" y1="64" x2="290" y2="124" marker-end="url(#a)"/>
+  <text class="lbl" x="248" y="98">tokens, window</text>
+
+  <rect class="hot" x="120" y="126" width="240" height="56" rx="4"/>
+  <text class="name" x="240" y="149" text-anchor="middle">qdesk meter atom</text>
+  <text class="sub" x="240" y="167" text-anchor="middle">tier: green, &gt;150k yellow, &gt;200k red</text>
+
+  <line class="ln" x1="190" y1="182" x2="120" y2="234" marker-end="url(#a)"/>
+  <line class="ln" x1="290" y1="182" x2="360" y2="234" marker-end="url(#a)"/>
+  <text class="lbl" x="58" y="212">$.ui.status</text>
+  <text class="lbl" x="372" y="212">ui.render</text>
+  <text class="lbl" x="372" y="226">AbovePrompt</text>
+
+  <rect class="box" x="20" y="236" width="200" height="56" rx="4"/>
+  <text class="name" x="120" y="259" text-anchor="middle">footer status</text>
+  <circle cx="62" cy="274" r="5" fill="#e0b84a"/>
+  <text class="lbl" x="128" y="278" text-anchor="middle">160k/1M · Opus 5.5</text>
+  <rect class="box" x="260" y="236" width="200" height="56" rx="4"/>
+  <text class="name" x="360" y="259" text-anchor="middle">band above prompt</text>
+  <text class="sub" x="360" y="278" text-anchor="middle">Svg logo + 20 segments + text</text>
+
+  <rect class="off" x="20" y="310" width="440" height="36" rx="4"/>
+  <text class="sub" x="240" y="332" text-anchor="middle">terminal surface: status cleared, band passed (statusLine meter already there)</text>
+</svg>
