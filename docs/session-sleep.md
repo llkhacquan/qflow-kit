@@ -97,5 +97,5 @@ Not covered: Slack waits (no waiter command the sleeper can rerun), sessions wit
 ## Limits
 
 - Desktop app sessions: no pane to respawn.
-- A reboot, a tmux server restart or a Herdr core loss kills sleepers, the same as claude. The sleeper's `<sid>.json` stays behind. When the session is resumed (Herdr resurrect, or by hand), the `rearm-waits` SessionStart hook sees the dead pid, tells claude the `wt sleep` command with the saved `--gh`, `--for` and `--prompt`, points at an unread `<sid>.wake.md`, and removes the record. A background `qflow gh-wait` gets the same treatment from its record in `~/.local/state/qflow/waits/<sid>-<pid>.json`.
+- A reboot, a tmux server restart or a Herdr core loss kills sleepers, the same as claude. The sleeper's `<sid>.json` stays behind. When the session is resumed (Herdr resurrect, or by hand), the `rearm-waits` SessionStart hook sees the dead pid, tells claude the `wt sleep` command with the saved `--gh`, `--for` and `--prompt`, points at an unread `<sid>.wake.md`, and removes the record once the note is written. A background `qflow gh-wait` gets the same treatment from its record in `~/.local/state/qflow/waits/<sid>-<pid>.json`.
 - Background shells of the claude die when it stops: sleep only with none running.
