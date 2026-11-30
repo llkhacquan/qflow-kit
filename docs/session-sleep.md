@@ -8,7 +8,7 @@ wt sleep [-n] [--for 30m] [--gh "<gh-wait flags>"] [--prompt "<note to self>"] [
 
 Run it from inside the claude session (Bash tool) or type `/wt sleep`. It needs tmux or Herdr: it reuses the `wt restart` respawn path, so plain Ghostty and the desktop app are refused.
 
-`--terminal tN` sleeps the claude in that Herdr terminal from outside it, e.g. from a launchd job (`qflow hibernate`); no `HC_*` env is needed. `--sid S` makes it refuse unless that terminal's claude runs session `S`, so a terminal that changed hands since the caller looked is left alone. `--idle-since MS` makes it refuse unless the session's registry entry still has status `shell` or `idle` and that `statusUpdatedAt`, so a session that started a turn since the caller looked is left alone.
+`--terminal tN` sleeps the claude in that Herdr terminal from outside it, e.g. from a launchd job (`qflow hibernate`); no `HC_*` env is needed. `--sid S` makes it refuse unless that terminal's claude runs session `S`, so a terminal that changed hands since the caller looked is left alone. `--idle-since MS` makes it refuse unless the session's registry entry still has status `shell` and that `statusUpdatedAt`, so a session that started a turn since the caller looked is left alone.
 
 ## Pieces
 
@@ -63,11 +63,11 @@ All in `~/.local/state/qflow/sleep/` (mode 0700, files 0600).
 
 ## Auto hibernate
 
-`qflow hibernate` puts a session to sleep from outside it when the session has done nothing but wait on GitHub for 10 minutes, or when a follower has sat idle for 10 minutes. It costs no tokens: the launchd agent `dev.qflow.hibernate` runs it every minute, and it only reads files and `ps` until a session passes the gate.
+`qflow hibernate` puts a session to sleep from outside it when the session has done nothing but wait on GitHub for 10 minutes. It costs no tokens: the launchd agent `dev.qflow.hibernate` runs it every minute, and it only reads files and `ps` until a session passes the gate.
 
 ![qflow hibernate reads the session registry, the gh-wait records and the process tree every minute. A session that passes the gate gets wt sleep --terminal, which stops claude and respawns its Herdr terminal with qflow sleep. The sleeper shows the snowflake card and resumes claude on a PR event, a message, a board answer or Enter.](assets/diagrams/session-sleep-hibernate-architecture.svg)
 
-Gate for a gh-wait session, all must hold:
+Gate, all must hold:
 
 | Check | Source |
 |-------|--------|
@@ -78,19 +78,7 @@ Gate for a gh-wait session, all must hold:
 | no open card on the session's board | `~/.local/state/qboard/<sid>.json` |
 | a Herdr terminal (not tmux, not the desktop app) | `HC_TERMINAL_ID` / `TMUX` in claude's env (`ps -E`) |
 
-Gate for an idle follower, all must hold:
-
-| Check | Source |
-|-------|--------|
-| status `idle` (turn over, no background shell) for 10 min or more, pid and `procStart` still live | `~/.claude/sessions/<pid>.json` |
-| the session is a group follower (leaders and sessions with no role stay awake) | `~/.local/state/qrole/members/<sid>.json` |
-| claude has no child process at all. A plain idle claude has none; hooks and `caffeinate` show up only around a turn | `ps` process tree |
-| no write to the session's transcript or a subagent's for 10 min. A background Agent leaves the status `idle` while it runs | mtime of `~/.claude/projects/*/<sid>.jsonl` and `<sid>/subagents/*.jsonl` |
-| no open card on the session's board | `~/.local/state/qboard/<sid>.json` |
-| a Herdr terminal | as above |
-| the input box is empty. Typing a draft changes no registry field, so only the screen shows it; a dim prompt suggestion also counts as text, so such a session stays awake | `hc read <tN>`: the last `❯` line and the lines up to the closing `─` rule |
-
-Then it runs `wt sleep --terminal <tN> --sid <sid> --idle-since <statusUpdatedAt> --gh "<flags>" --prompt "<note>"` (an idle follower gets no `--gh`: it sleeps until a message, a board answer or Enter, and its note says there is nothing to resume). `wt` rereads the registry right before the respawn and refuses if the session started a turn since the gate looked. `qflow hibernate` then waits up to 20 s for the claude pid to exit and up to 15 s more for a new sleeper's `<sid>.json` (written after the call, live pid), else it logs `failed: sleeper did not start`. On success it deletes the gh-wait's record (gh-wait sessions), so `rearm-waits` does not tell the resumed claude to rerun it.
+Then it runs `wt sleep --terminal <tN> --sid <sid> --idle-since <statusUpdatedAt> --gh "<flags>" --prompt "<note>"`. `wt` rereads the registry right before the respawn and refuses if the session started a turn since the gate looked. `qflow hibernate` then waits up to 20 s for the claude pid to exit and up to 15 s more for a new sleeper's `<sid>.json` (written after the call, live pid), else it logs `failed: sleeper did not start`. On success it deletes the gh-wait's record, so `rearm-waits` does not tell the resumed claude to rerun it.
 
 ![claude starts a background gh-wait and ends its turn. For 10 minutes nothing changes. Then qflow hibernate runs wt sleep --terminal, which stops claude (and with it the gh-wait) and respawns the terminal with qflow sleep running the same flags from the same cursor with the time left. A review on the PR wakes the sleeper, which execs claude --resume.](assets/diagrams/session-sleep-hibernate-flow.svg)
 

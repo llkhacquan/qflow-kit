@@ -328,7 +328,7 @@ Options for 'sleep' (docs/session-sleep.md):
   --prompt <t> Your own note, shown to the resumed claude on wake
   --terminal <tN>  Sleep the claude in that herdr terminal, from outside it (qflow hibernate)
   --sid <id>   Refuse unless the terminal's claude runs this session
-  --idle-since <ms>  Refuse unless the session is still status shell or idle with this statusUpdatedAt
+  --idle-since <ms>  Refuse unless the session is still status shell with this statusUpdatedAt
   -n           Dry run: print the sleeper command, change nothing
                Always wakes on a SendMessage, a qboard answer or Enter in the pane
 
@@ -1045,8 +1045,8 @@ cmd_sleep() {
     local st at
     st=$(session_field_of_pid "$pid" status) || st=""
     at=$(session_field_of_pid "$pid" statusUpdatedAt) || at=""
-    { [ "$st" = shell ] || [ "$st" = idle ]; } && [ "$at" = "$idle_since" ] \
-      || die "session $sid moved on (status ${st:-none} since ${at:-?}, want shell or idle since $idle_since)"
+    [ "$st" = shell ] && [ "$at" = "$idle_since" ] \
+      || die "session $sid moved on (status ${st:-none} since ${at:-?}, want shell since $idle_since)"
   fi
 
   if $dry; then

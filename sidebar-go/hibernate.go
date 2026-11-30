@@ -17,16 +17,13 @@ import (
 
 	"qflow/internal/ckcontext"
 	"qflow/internal/qboard"
-	"qflow/internal/role"
 )
 
 const hibernateUsage = `usage: qflow hibernate [--dry-run] [--after DUR]
 
 Puts to sleep (wt sleep --terminal) every claude session that has done nothing
-but wait on one background qflow gh-wait for DUR (default 10m), and every
-follower that has sat idle (turn over, nothing running, empty prompt) for DUR.
-Run by the launchd agent dev.qflow.hibernate every minute. --dry-run logs what
-it would do.
+but wait on one background qflow gh-wait for DUR (default 10m). Run by the
+launchd agent dev.qflow.hibernate every minute. --dry-run logs what it would do.
 `
 
 type hibernateOpts struct {
@@ -66,16 +63,10 @@ type hibernatePlan struct {
 }
 
 func (p hibernatePlan) wtArgs() []string {
-	args := []string{"sleep", "--terminal", p.terminal, "--sid", p.sid,
-		"--idle-since", strconv.FormatInt(p.idleSince, 10)}
-	if p.gh == nil {
-		return append(args, "--prompt", hibernateIdlePrompt)
-	}
-	return append(args, "--gh", strings.Join(p.gh, " "), "--prompt", hibernatePrompt(p.gh))
+	return []string{"sleep", "--terminal", p.terminal, "--sid", p.sid,
+		"--idle-since", strconv.FormatInt(p.idleSince, 10),
+		"--gh", strings.Join(p.gh, " "), "--prompt", hibernatePrompt(p.gh)}
 }
-
-const hibernateIdlePrompt = "qflow hibernate put you to sleep: you sat idle with nothing running. " +
-	"Nothing to resume. The wake file says what woke you: handle that, else wait for the user."
 
 func hibernatePrompt(gh []string) string {
 	return "qflow hibernate put you to sleep: you only waited on a background `qflow gh-wait " +
@@ -94,9 +85,7 @@ type hibernator struct {
 	args   func(pid int) string
 	env    func(pid int) string
 	lstart func(pid int) (string, error)
-	screen func(term string) (string, error)
 	qdir   string
-	roles  role.Store
 }
 
 func newHibernator(home string, now func() time.Time, after time.Duration) (*hibernator, error) {
@@ -114,14 +103,9 @@ func newHibernator(home string, now func() time.Time, after time.Duration) (*hib
 		b, _ := exec.Command("ps", "-E", "-ww", "-o", "command=", "-p", strconv.Itoa(pid)).Output()
 		return string(b)
 	}
-	h.screen = func(term string) (string, error) {
-		b, err := exec.Command("hc", "read", term).Output()
-		return string(b), err
-	}
 	if q, err := qboard.StateDir(); err == nil {
 		h.qdir = q
 	}
-	h.roles = role.Store{Dir: filepath.Join(home, ".local", "state", "qrole"), Home: home}
 	return h, nil
 }
 
@@ -153,22 +137,34 @@ func (h *hibernator) verdict(e ckcontext.SessionEntry) (*hibernatePlan, string) 
 	if st, err := h.lstart(e.Pid); err != nil || normSpaces(st) != normSpaces(e.ProcStart) {
 		return nil, "registry entry is for an older process"
 	}
-	if e.Status == "idle" {
-		if m, ok, _ := role.ReadMember(h.roles.MemberPath(e.SessionID)); !ok || m.Role != "follower" {
-			return nil, "idle and not a follower"
-		}
-	}
 	idle := h.now().Sub(time.UnixMilli(e.StatusUpdatedAt))
 	if idle < h.after {
 		return nil, fmt.Sprintf("waiting %s, under %s", idle.Truncate(time.Second), h.after)
 	}
-	plan := &hibernatePlan{sid: e.SessionID, name: e.Name, pid: e.Pid, idleSince: e.StatusUpdatedAt}
-	if e.Status == "idle" {
-		if why := h.idleVerdict(e); why != "" {
-			return nil, why
+	var shells []int
+	for _, k := range h.kids[e.Pid] {
+		if hibernateShell(h.procs[k].comm) {
+			shells = append(shells, k)
 		}
-	} else if why := h.ghWaitVerdict(e, plan); why != "" {
-		return nil, why
+	}
+	if len(shells) != 1 {
+		return nil, fmt.Sprintf("%d background shells, want 1", len(shells))
+	}
+	kids := h.kids[shells[0]]
+	if len(kids) != 1 || h.procs[kids[0]].comm != "qflow" {
+		return nil, "background shell runs something other than qflow gh-wait"
+	}
+	recPath := filepath.Join(h.home, ".local", "state", "qflow", "waits", fmt.Sprintf("%s-%d.json", e.SessionID, kids[0]))
+	rec, err := h.waitRecord(recPath, e.SessionID, kids[0])
+	if err != nil {
+		return nil, err.Error()
+	}
+	if cmd, ok := shellEvalCmd(h.args(shells[0])); !ok || cmd != "qflow gh-wait "+strings.Join(rec.Args, " ") {
+		return nil, "background shell runs more than the gh-wait"
+	}
+	gh, err := hibernateGHArgs(rec, h.now(), h.repoOf)
+	if err != nil {
+		return nil, err.Error()
 	}
 	if h.qdir != "" {
 		if ids := openQuestions(filepath.Join(h.qdir, e.SessionID+".json")); len(ids) > 0 {
@@ -179,102 +175,8 @@ func (h *hibernator) verdict(e ckcontext.SessionEntry) (*hibernatePlan, string) 
 	if tmux || term == "" {
 		return nil, "not a herdr terminal"
 	}
-	plan.terminal = term
-	if e.Status == "idle" {
-		// a draft in the input line touches no registry field; only the screen shows it
-		scr, err := h.screen(term)
-		if err != nil {
-			return nil, "cannot read the terminal screen"
-		}
-		if !emptyPromptLine(scr) {
-			return nil, "text in the prompt line"
-		}
-	}
-	return plan, ""
-}
-
-func (h *hibernator) ghWaitVerdict(e ckcontext.SessionEntry, plan *hibernatePlan) string {
-	var shells []int
-	for _, k := range h.kids[e.Pid] {
-		if hibernateShell(h.procs[k].comm) {
-			shells = append(shells, k)
-		}
-	}
-	if len(shells) != 1 {
-		return fmt.Sprintf("%d background shells, want 1", len(shells))
-	}
-	kids := h.kids[shells[0]]
-	if len(kids) != 1 || h.procs[kids[0]].comm != "qflow" {
-		return "background shell runs something other than qflow gh-wait"
-	}
-	recPath := filepath.Join(h.home, ".local", "state", "qflow", "waits", fmt.Sprintf("%s-%d.json", e.SessionID, kids[0]))
-	rec, err := h.waitRecord(recPath, e.SessionID, kids[0])
-	if err != nil {
-		return err.Error()
-	}
-	if cmd, ok := shellEvalCmd(h.args(shells[0])); !ok || cmd != "qflow gh-wait "+strings.Join(rec.Args, " ") {
-		return "background shell runs more than the gh-wait"
-	}
-	gh, err := hibernateGHArgs(rec, h.now(), h.repoOf)
-	if err != nil {
-		return err.Error()
-	}
-	plan.gh, plan.record = gh, recPath
-	return ""
-}
-
-// idleVerdict: a plain idle claude has no child processes (hooks and
-// caffeinate show up only around a turn); a background Agent leaves the
-// status idle while it writes its own transcript
-func (h *hibernator) idleVerdict(e ckcontext.SessionEntry) string {
-	if n := len(h.kids[e.Pid]); n > 0 {
-		return fmt.Sprintf("idle with %d child processes", n)
-	}
-	projects := filepath.Join(h.home, ".claude", "projects")
-	main, _ := filepath.Glob(filepath.Join(projects, "*", e.SessionID+".jsonl"))
-	if len(main) == 0 {
-		return "no transcript"
-	}
-	subs, _ := filepath.Glob(filepath.Join(projects, "*", e.SessionID, "subagents", "*.jsonl"))
-	var last time.Time
-	for _, p := range append(main, subs...) {
-		if st, err := os.Stat(p); err == nil && st.ModTime().After(last) {
-			last = st.ModTime()
-		}
-	}
-	if age := h.now().Sub(last); age < h.after {
-		return fmt.Sprintf("transcript written %s ago, under %s", age.Truncate(time.Second), h.after)
-	}
-	return ""
-}
-
-// emptyPromptLine finds claude's input box at the bottom of the screen (the
-// last `❯` line, closed by a rule of ─) and says whether it holds no text.
-// A dim prompt suggestion reads as text: the error goes to "do not sleep".
-func emptyPromptLine(screen string) bool {
-	lines := strings.Split(screen, "\n")
-	at := -1
-	for i, l := range lines {
-		if strings.HasPrefix(strings.TrimLeft(l, " "), "❯") {
-			at = i
-		}
-	}
-	if at < 0 {
-		return false
-	}
-	blank := func(s string) bool { return strings.Trim(s, " \t\u00a0\r") == "" }
-	if !blank(strings.TrimPrefix(strings.TrimLeft(lines[at], " "), "❯")) {
-		return false
-	}
-	for _, l := range lines[at+1:] {
-		if t := strings.TrimSpace(l); t != "" && strings.Trim(t, "─") == "" {
-			return true
-		}
-		if !blank(l) {
-			return false
-		}
-	}
-	return false
+	return &hibernatePlan{sid: e.SessionID, name: e.Name, terminal: term, pid: e.Pid,
+		idleSince: e.StatusUpdatedAt, gh: gh, record: recPath}, ""
 }
 
 func (h *hibernator) waitRecord(path, sid string, pid int) (ghWaitRecord, error) {
@@ -449,7 +351,7 @@ func runHibernate(h *hibernator, dry bool, sessionsDir, statePath string, log io
 	for _, path := range paths {
 		var e ckcontext.SessionEntry
 		b, err := os.ReadFile(path)
-		if err != nil || json.Unmarshal(b, &e) != nil || (e.Status != "shell" && e.Status != "idle") || e.Headless() || e.SessionID == "" {
+		if err != nil || json.Unmarshal(b, &e) != nil || e.Status != "shell" || e.Headless() || e.SessionID == "" {
 			continue
 		}
 		plan, why := h.verdict(e)
@@ -462,9 +364,7 @@ func runHibernate(h *hibernator, dry bool, sessionsDir, statePath string, log io
 				line = "failed: " + err.Error()
 			} else {
 				// the stopped gh-wait leaves its record => rearm-waits would make the resumed claude rerun it
-				if plan.record != "" {
-					_ = os.Remove(plan.record)
-				}
+				_ = os.Remove(plan.record)
 				line = "asleep: wt " + shellQuoteArgs(plan.wtArgs())
 			}
 		}

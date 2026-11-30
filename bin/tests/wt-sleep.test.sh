@@ -55,11 +55,9 @@ cwd:     /w
 command: qflow sleep --sid sid-9 --name acme-1 --cmd claude --gh --pr\\ 12" "$(from_outside --sid sid-9 --gh "--pr 12")"
 check "--sid mismatch refuses" "Error: terminal t1x runs session sid-9, not sid-8" "$(from_outside --sid sid-8)"
 check "--idle-since still idle" "session: sid-9" "$(from_outside --sid sid-9 --idle-since 1700 | grep '^session:')"
-check "--idle-since moved on refuses" "Error: session sid-9 moved on (status shell since 1700, want shell or idle since 1600)" "$(from_outside --sid sid-9 --idle-since 1600)"
+check "--idle-since moved on refuses" "Error: session sid-9 moved on (status shell since 1700, want shell since 1600)" "$(from_outside --sid sid-9 --idle-since 1600)"
 printf '{"sessionId":"sid-9","cwd":"/w","name":"acme-1","status":"idle","statusUpdatedAt":1700}' > "$TMPDIR_TEST/home/.claude/sessions/$cpid.json"
-check "--idle-since idle with no shell" "session: sid-9" "$(from_outside --sid sid-9 --idle-since 1700 | grep '^session:')"
-printf '{"sessionId":"sid-9","cwd":"/w","name":"acme-1","status":"busy","statusUpdatedAt":1700}' > "$TMPDIR_TEST/home/.claude/sessions/$cpid.json"
-check "--idle-since busy refuses" "Error: session sid-9 moved on (status busy since 1700, want shell or idle since 1700)" "$(from_outside --sid sid-9 --idle-since 1700)"
+check "--idle-since idle refuses" "Error: session sid-9 moved on (status idle since 1700, want shell since 1700)" "$(from_outside --sid sid-9 --idle-since 1700)"
 kill "$holder" "$cpid" 2>/dev/null
 
 exit "$fail"
