@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() { echo "usage: build-page <file.md> [--check]" >&2; exit 2; }
+[[ $# -ge 1 ]] || usage
+src=$1
+check=${2:-}
+[[ -f $src ]] || { echo "build-page: no such file: $src" >&2; exit 1; }
+[[ $src == *.md ]] || usage
+
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
+out=${src%.md}.html
+args=()
+
+# title: front matter `title:` wins; else the first body line `# Title` moves into the hero
+front_title=$(awk '{sub(/\r$/, "")} NR==1 && $0!="---" {exit} NR>1 && /^(---|\.\.\.)$/ {exit} NR>1 && /^title:/ {print; exit}' "$src")
+# prints the first non-empty line after any front matter; with -v drop=1 prints the file without that line
+body_awk='{line=$0; sub(/\r$/, "", line)}
+  NR==1 && line=="---" {fm=1; if (drop) print; next}
+  fm && line ~ /^(---|\.\.\.)$/ {fm=0; if (drop) print; next}
+  fm || done || line=="" {if (drop) print; next}
+  {done=1; if (!drop) {print line; exit}}'
+first_line=$(awk "$body_awk" "$src")
+input=$src
+if [[ -z $front_title && $first_line == "# "* ]]; then
+  args+=(--metadata "title=${first_line#\# }")
+  input=-
+elif [[ -z $front_title ]]; then
+  args+=(--metadata "title=$(basename "${src%.md}")")
+fi
+
+# side menu only pays off with a few sections; `## ` inside code fences does not count
+sections=$(awk '/^(```|~~~)/ {fence=!fence} !fence && /^## / {n++} END {print n+0}' "$src")
+(( sections >= 3 )) && args+=(--toc --toc-depth=2)
+
+strip_title() { awk -v drop=1 "$body_awk" "$src"; }
+
+run_pandoc() {
+  pandoc "$input" \
+    -f markdown+gfm_auto_identifiers-implicit_figures \
+    -t html5 --standalone \
+    --template="$here/template.html" \
+    --syntax-highlighting=default \
+    --resource-path="$(dirname "$src")" \
+    ${args[@]+"${args[@]}"} \
+    -o "$out"
+}
+
+if [[ $input == - ]]; then strip_title | run_pandoc; else run_pandoc; fi
+
+echo "$out"
+[[ $check == --check ]] && exec "$here/check-page" "$out"
+exit 0

@@ -22,7 +22,7 @@ The marketplace keeps its old name, `claude-mods`.
 
 ## Teammate install
 
-For `wt`, lead/follow and `gh-watch` only: no cargo, no sidebar, no Herdr mods.
+For `wt`, lead/follow, `gh-watch` and the page skills only: no cargo, no sidebar, no Herdr mods.
 
 Needs `go` (see `go.mod`), `node`, `jq`, `flock`, `rsync`, `git`, `claude`, and `~/.local/bin` on `PATH`. A terminal for `wt`: `tmux` 3.2+ or Herdr; or use the Claude desktop app (the qdesk mod). On macOS, `brew install flock` if it is missing.
 
@@ -31,7 +31,7 @@ git clone https://github.com/llkhacquan/qflow-kit.git && cd qflow-kit
 make install-core
 ```
 
-`make install-core` builds `qflow` into `~/.local/bin`, copies the `qboard` and `qdesk` mods to `~/.local/share/qflow/mods/`, links the skills (`lead`, `follow`, `wt`, `gh-watch`) into `~/.claude/skills`, the hooks in `claude/hooks/` into `~/.claude/hooks` and the `wt`, `pane-peek`, `term` scripts into `~/.local/bin`. Run it from the main checkout, not a git worktree. Rerun it after every pull.
+`make install-core` builds `qflow` into `~/.local/bin`, copies the `qboard` and `qdesk` mods to `~/.local/share/qflow/mods/`, links the skills (`lead`, `follow`, `wt`, `gh-watch`, plus the page skills below) into `~/.claude/skills`, the hooks in `claude/hooks/` into `~/.claude/hooks` and the `wt`, `pane-peek`, `term` scripts into `~/.local/bin`. Run it from the main checkout, not a git worktree. Rerun it after every pull.
 
 Then, in the `env` block of `~/.claude/settings.json` (absolute paths, no `~`):
 
@@ -51,6 +51,8 @@ On Herdr, `wt here` and `wt restart` respawn the pane through `term respawn`, wh
 
 The sidebar is optional: the full `make install` below adds it.
 
+Page skills: `local-page` builds reports, plans and explainers as local HTML pages (Markdown through a template, or step-by-step design slides), and loads `artifact-design`, `artifact-diagramming` and `dataviz`. Those three are edited copies of Claude Code built-in skills of the same name, so the linked copies shadow the built-ins. `local-page` needs `pandoc` 3+, `python3` and Google Chrome for the headless checks (outside macOS set `CHROME` to its binary); `render-mermaid` needs `npm`; `magick` (long-page screenshots) and `rsvg-convert` (SVG check) are optional.
+
 `task-flow`, `discuss` and `commit-fold` are not part of flow. A brief that names one of them needs it installed separately.
 
 ## Install (full, with the sidebar)
@@ -62,7 +64,7 @@ git clone https://github.com/llkhacquan/qflow-kit.git && cd qflow-kit
 make install
 ```
 
-`make install` builds and copies `qflow`, `sidebar-notify` and `sidebar-rust` to `~/.local/bin` (plus a `sidebar-go` link to `qflow`), copies the mods to `~/.local/share/`, links the skills (`lead`, `follow`, `wt`, `gh-watch`) into `~/.claude/skills`, the hooks into `~/.claude/hooks`, the `wt`, `pane-peek`, `term`, `sidebar-focus-send`, `herdr-claude-resurrect`, `claude-lean` and `tmux-place-window` scripts into `~/.local/bin`, links the Herdr mods into `~/.config/herdr-app/mods`, then restarts any live sidebar panes. Run it from the main checkout, not a git worktree: links into a worktree dangle once it is removed, so `install-links` skips there. Rerun it after every pull.
+`make install` builds and copies `qflow`, `sidebar-notify` and `sidebar-rust` to `~/.local/bin` (plus a `sidebar-go` link to `qflow`), copies the mods to `~/.local/share/`, links the skills (`lead`, `follow`, `wt`, `gh-watch` and the page skills) into `~/.claude/skills`, the hooks into `~/.claude/hooks`, the `wt`, `pane-peek`, `term`, `sidebar-focus-send`, `herdr-claude-resurrect`, `claude-lean` and `tmux-place-window` scripts into `~/.local/bin`, links the Herdr mods into `~/.config/herdr-app/mods`, then restarts any live sidebar panes. Run it from the main checkout, not a git worktree: links into a worktree dangle once it is removed, so `install-links` skips there. Rerun it after every pull.
 
 Then tell claude where the mods are, in the `env` block of `~/.claude/settings.json` (absolute paths, `<home>` = your `$HOME`, no `~`):
 

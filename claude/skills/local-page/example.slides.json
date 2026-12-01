@@ -1,0 +1,91 @@
+{
+  "title": "Photo uploads off the API",
+  "subtitle": "Example: move image resizing to a worker, files to an object store, views to a CDN.",
+  "ariaLabel": "Photo upload flow: browser, API server, local disk, database, job queue, resize worker, object store and CDN",
+  "viewBox": [760, 420],
+  "nodeHeight": 56,
+  "zones": [
+    {"x": 280, "y": 140, "w": 210, "h": 260, "label": "async, retried on failure"}
+  ],
+  "nodes": {
+    "WEB": {"x": 20, "y": 20, "w": 150, "name": "Browser"},
+    "API": {"x": 300, "y": 20, "w": 170, "name": "API server"},
+    "DISK": {"x": 600, "y": 20, "w": 140, "name": "Local disk"},
+    "CDN": {"x": 20, "y": 160, "w": 150, "name": "CDN"},
+    "QUEUE": {"x": 300, "y": 160, "w": 170, "name": "Job queue"},
+    "DB": {"x": 600, "y": 160, "w": 140, "name": "Database"},
+    "STORE": {"x": 20, "y": 300, "w": 150, "name": "Object store"},
+    "WORK": {"x": 300, "y": 300, "w": 170, "name": "Resize worker"}
+  },
+  "edges": {
+    "web_api": {"p": [[170, 48], [300, 48]], "l": "upload", "lx": 235, "ly": 36},
+    "api_disk": {"p": [[470, 48], [600, 48]], "l": "write", "lx": 535, "ly": 36},
+    "api_db": {"p": [[470, 66], [540, 66], [540, 188], [600, 188]], "l": "insert row", "lx": 500, "ly": 120},
+    "api_queue": {"p": [[385, 76], [385, 160]], "l": "enqueue", "lx": 430, "ly": 118},
+    "queue_work": {"p": [[385, 216], [385, 300]], "l": "pull", "lx": 412, "ly": 258},
+    "api_store": {"p": [[300, 66], [240, 66], [240, 318], [170, 318]], "l": "raw file", "lx": 205, "ly": 240},
+    "work_store": {"p": [[300, 338], [170, 338]], "l": "put sizes", "lx": 235, "ly": 360},
+    "work_db": {"p": [[470, 328], [670, 328], [670, 216]], "l": "mark ready", "lx": 570, "ly": 316},
+    "web_cdn": {"p": [[95, 76], [95, 160]], "l": "view", "lx": 125, "ly": 118},
+    "cdn_store": {"p": [[95, 216], [95, 300]], "l": "on miss", "lx": 140, "ly": 258}
+  },
+  "slides": [
+    {
+      "title": "Today",
+      "goal": "One API host takes the upload, resizes it in the request and keeps the files on its own disk.",
+      "nodes": {
+        "WEB": {"sub": ["uploads photos,", "views them"]},
+        "API": {"sub": ["resizes inline,", "serves files"]},
+        "DISK": {"sub": ["originals + sizes,", "one host only"]},
+        "DB": {"sub": ["photo rows"]}
+      },
+      "edges": {"web_api": "same", "api_disk": "danger", "api_db": "same"},
+      "changes": [
+        {"n": "API", "k": "problem", "t": "Resize in the request", "a": "A 20 MB photo holds an API worker for about 4 s. Ten at once and the API stops answering."},
+        {"n": "DISK", "k": "problem", "t": "Files on one host", "a": "A second API host cannot see the files, so the API cannot scale out."}
+      ],
+      "tickets": [["upload size limit (25 MB)", "done"]]
+    },
+    {
+      "title": "Resize moves to a worker",
+      "goal": "The API only stores the raw file and enqueues a job. A worker makes the sizes.",
+      "nodes": {
+        "API": {"s": "changed", "sub": ["stores raw file,", "enqueues a job"]},
+        "QUEUE": {"s": "new", "sub": ["one job per photo"]},
+        "WORK": {"s": "new", "sub": ["makes 3 sizes,", "idempotent by key"]},
+        "STORE": {"s": "new", "sub": ["raw + sizes,", "shared by all hosts"]},
+        "DISK": {"s": "removed"}
+      },
+      "edges": {"api_queue": "new", "queue_work": "new", "api_store": "new", "work_store": "new", "work_db": "new", "api_disk": "removed"},
+      "changes": [
+        {"n": "API", "k": "changed", "t": "API server", "b": "Resizes and writes to local disk.", "a": "Puts the raw file in the object store, inserts the row as pending, enqueues the photo key.", "w": "Upload returns in under 300 ms."},
+        {"n": "WORK", "k": "new", "t": "Resize worker", "a": "Pulls a key, writes 3 sizes under the same key, marks the row ready. A retry overwrites the same files.", "w": "A crash only delays a photo, never loses it."},
+        {"n": "STORE", "k": "new", "t": "Object store", "a": "Holds every file. Any API host can read it.", "w": "The API can run on more than one host."},
+        {"n": "DISK", "k": "removed", "t": "Local disk", "a": "Copied to the store once, then dropped."}
+      ],
+      "tickets": [["job queue + worker", "3"], ["copy disk to store", "1"]],
+      "note": "Views still go through the API, which now streams from the store. A photo shows a placeholder until the worker marks it ready.",
+      "gapsFlip": [0, 1]
+    },
+    {
+      "title": "CDN serves the views",
+      "goal": "The browser loads images from the CDN. The API only handles uploads.",
+      "nodes": {
+        "CDN": {"s": "new", "sub": ["caches sizes,", "near the user"]},
+        "API": {"s": "changed", "sub": ["uploads only"]}
+      },
+      "edges": {"web_cdn": "new", "cdn_store": "new"},
+      "changes": [
+        {"n": "CDN", "k": "new", "t": "CDN", "a": "Serves the sizes by URL and pulls from the store on a miss.", "w": "Views no longer cost API time."},
+        {"n": "API", "k": "changed", "t": "API server", "b": "Streams every view from the store.", "a": "Returns CDN URLs; serves no image bytes.", "w": ""}
+      ],
+      "tickets": [["CDN in front of the store", "2"]],
+      "gapsFlip": [2]
+    }
+  ],
+  "gaps": [
+    ["Slow uploads", "occ"],
+    ["Files on one host", "occ"],
+    ["Views load the API", "ofc"]
+  ]
+}

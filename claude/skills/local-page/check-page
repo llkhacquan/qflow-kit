@@ -1,0 +1,159 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  echo "usage: check-page <file.html> [--shots]" >&2
+  echo "  default: DOM probe at 500px and 1100px, prints findings as text" >&2
+  echo "  --shots: full screenshot set (xwide/wide/narrow, light/dark, long-page slices)" >&2
+  echo "  exit 0 ok, 1 horizontal overflow, 2 usage/chrome, 3 probe did not run" >&2
+  exit 2
+}
+page_arg= mode=
+for a in "$@"; do
+  case $a in
+    --shots) mode=--shots ;;
+    *.html) [[ -n $page_arg ]] && usage; page_arg=$a ;;
+    *) usage ;;
+  esac
+done
+[[ -n $page_arg && -f $page_arg ]] || { echo "check-page: no such html file: ${page_arg:-<none>}" >&2; exit 2; }
+page=$(cd "$(dirname "$page_arg")" && pwd -P)/$(basename "$page_arg")
+chrome=${CHROME:-"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"}
+[[ -x $chrome ]] || { echo "check-page: chrome not found: $chrome (set CHROME to a Chrome or Chromium binary)" >&2; exit 2; }
+name=$(basename "${page%.html}")
+outdir=${TMPDIR:-/tmp}/check-page/$name
+mkdir -p "$outdir"
+tmp=$(mktemp -d "${TMPDIR:-/tmp}/check-page.XXXXXXXX")
+trap 'rm -rf "$tmp"' EXIT
+
+headless() {
+  "$chrome" --headless=new --disable-gpu --hide-scrollbars --no-first-run \
+    --user-data-dir="$tmp/profile" --virtual-time-budget=8000 "$@" 2>/dev/null
+}
+
+if [[ $mode == --shots ]]; then
+  # chrome headless clamps the window to >= 500px wide, so 500 is the narrowest check
+  for spec in xwide-light:1680 wide-light:1100 wide-dark:1100 narrow-light:500 narrow-dark:500; do
+    label=${spec%%:*}; width=${spec#*:}
+    theme=()
+    [[ $label == *dark ]] && theme=(--blink-settings=preferredColorScheme=0)
+    headless --window-size="$width,1400" ${theme[@]+"${theme[@]}"} --screenshot="$outdir/$label.png" "file://$page" >/dev/null
+    echo "$outdir/$label.png"
+  done
+
+  probe=$tmp/probe.html
+  sed -e "s#<head>#<head><base href=\"file://$(dirname "$page")/\">#" \
+    -e 's#</body>#<script>setTimeout(()=>{const d=document.documentElement;document.title="SIZE "+innerWidth+" "+d.scrollWidth+" "+d.scrollHeight},3000)</script></body>#' \
+    "$page" > "$probe"
+  measure() { headless --window-size="$1,900" --dump-dom "file://$probe" | grep -o 'SIZE [0-9]* [0-9]* [0-9]*' || echo "SIZE 0 0 0"; }
+
+  # shots stop at 1400px tall => slice the rest of a long page into more 1100px-wide shots, capped at 6
+  read -r _ _ _ height < <(measure 1100)
+  if (( height > 1400 )) && command -v magick >/dev/null; then
+    (( height > 8400 )) && height=8400
+    rm -f "$outdir"/wide-light-part-*.png
+    headless --window-size="1100,$height" --screenshot="$tmp/full.png" "file://$page" >/dev/null
+    magick "$tmp/full.png" -crop 1100x1400 +repage -scene 1 "$outdir/wide-light-part-%d.png"
+    rm -f "$outdir/wide-light-part-1.png"
+    ls "$outdir"/wide-light-part-*.png 2>/dev/null | sort -V
+  fi
+  exit 0
+fi
+
+probe=$tmp/dom-probe.html
+python3 - "$page" "$probe" <<'PYEOF'
+import pathlib, re, sys
+from urllib.parse import quote
+src, dst = sys.argv[1], sys.argv[2]
+raw = pathlib.Path(src).read_text()
+probe = r'''setTimeout(() => {
+  const tag = el => {
+    let s = el.tagName.toLowerCase();
+    if (el.id) s += "#" + el.id;
+    const cls = (el.getAttribute("class") || "").split(/\s+/).filter(c => c && !/^[a-z0-9]+-\d/.test(c)).slice(0, 2);
+    if (cls.length) s += "." + cls.join(".");
+    return s;
+  };
+  const out = [];
+  const reported = [];
+  const underClipX = el => {
+    for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+      const ox = getComputedStyle(p).overflowX;
+      if (ox === "auto" || ox === "scroll" || ox === "hidden") return true;
+    }
+    return false;
+  };
+  const vw = innerWidth;
+  for (const el of document.body.querySelectorAll("*")) {
+    if (el.closest("svg") !== null) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width === 0 || r.height === 0) continue;
+    if (reported.some(p => p.contains(el))) continue;
+    if (r.right > vw + 1 && !underClipX(el)) {
+      out.push("OVERFLOW-X " + Math.round(r.right - vw) + "px " + tag(el) + " (top " + Math.round(r.top) + ")");
+      reported.push(el);
+      continue;
+    }
+    const oy = getComputedStyle(el).overflowY;
+    if (el.scrollHeight > el.clientHeight + 2 && el.clientHeight > 0 &&
+        el.scrollHeight > 20 && oy !== "auto" && oy !== "scroll") {
+      out.push("CLIP-Y " + Math.round(el.scrollHeight - el.clientHeight) + "px " + tag(el) + " (top " + Math.round(r.top) + ")");
+      reported.push(el);
+    }
+  }
+  const d = document.documentElement;
+  if (d.scrollWidth > vw + 1) out.unshift("OVERFLOW-X " + Math.round(d.scrollWidth - vw) + "px <html> (page-level)");
+  document.title = "FINDINGS\n" + out.slice(0, 50).join("\n");
+}, 3000);'''
+# base must land inside <head>: stylesheets and images resolve at parse time,
+# so a base injected near </body> never reaches them
+base = '<base href="file://%s/">' % quote(str(pathlib.Path(src).parent))
+m = re.search(r"<head[^>]*>", raw, re.I)
+if not m:
+    m = re.search(r"<html[^>]*>", raw, re.I)
+at = m.end() if m else 0
+raw = raw[:at] + base + raw[at:]
+script = "<script>" + probe + "</script>"
+bodies = list(re.finditer(r"</body\s*>", raw, re.I))
+if bodies:
+    at = bodies[-1].start()
+    raw = raw[:at] + script + raw[at:]
+else:
+    raw += script
+pathlib.Path(dst).write_text(raw)
+PYEOF
+
+status=0 failed=0
+for width in 500 1100; do
+  dump=$tmp/dump-$width.html
+  headless --window-size="$width,1400" --dump-dom "file://$probe" > "$dump" || { failed=1; continue; }
+  if ! findings=$(python3 - "$dump" <<'PYEOF'
+import html, re, sys
+h = open(sys.argv[1], encoding="utf-8", errors="replace").read()
+m = re.search(r"<title>.*?</title>", h, re.S)
+t = html.unescape(m.group(0)[7:-8]).strip() if m else ""
+if not t.startswith("FINDINGS"):
+    sys.exit(3)
+print(t[8:].strip())
+PYEOF
+  ); then
+    failed=1
+    continue
+  fi
+  if [[ -n $findings ]]; then
+    echo "== ${width}px =="
+    while IFS= read -r line; do
+      [[ -n $line ]] && echo "  $line"
+    done <<< "$findings"
+    if grep -q OVERFLOW-X <<< "$findings"; then status=1; fi
+  fi
+done
+if (( failed )); then
+  echo "check-page: dom probe did not run on $page (chrome failed or page blocks inline script)" >&2
+  exit 3
+fi
+if (( status )); then
+  echo "FAIL overflow above"
+  exit 1
+fi
+echo "ok no horizontal overflow at 500px; no clipping found"

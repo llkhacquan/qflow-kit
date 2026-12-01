@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>
+:root {
+  --bg: #f4f6fa; --surface: #ffffff; --text: #1b2330; --muted: #5d6b80; --line: #c9d2df; --zone: #eef2f8;
+  --accent: #2b5fb4; --new: #d97706; --new-bg: #fff4e3; --chg: #2b6fd6; --chg-bg: #e8f0fd;
+  --rm: #c43c3c; --rm-bg: #fdecec; --good: #1d8a4e; --good-bg: #e3f5ea; --warn: #a86a00; --warn-bg: #fff3da;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #11151c; --surface: #19202a; --text: #e3e8f0; --muted: #94a2b8; --line: #3a4556; --zone: #161c25;
+  --accent: #7aa7ec; --new: #f0a23a; --new-bg: #3a2a12; --chg: #6ea2f5; --chg-bg: #1a2a45;
+  --rm: #ef7070; --rm-bg: #3d1c1c; --good: #5cc98a; --good-bg: #173325; --warn: #e2b04f; --warn-bg: #3a2e14;
+  color-scheme: dark;
+}}
+:root[data-theme="dark"] {
+  --bg: #11151c; --surface: #19202a; --text: #e3e8f0; --muted: #94a2b8; --line: #3a4556; --zone: #161c25;
+  --accent: #7aa7ec; --new: #f0a23a; --new-bg: #3a2a12; --chg: #6ea2f5; --chg-bg: #1a2a45;
+  --rm: #ef7070; --rm-bg: #3d1c1c; --good: #5cc98a; --good-bg: #173325; --warn: #e2b04f; --warn-bg: #3a2e14;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 -apple-system, "Segoe UI", system-ui, sans-serif; }
+header, main, .gaps { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+header { padding-block: 18px 6px; display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; justify-content: space-between; }
+header h1 { font-size: 22px; margin: 0; }
+header p { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+.nav { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.nav button { font: inherit; font-size: 14px; border: 1px solid var(--line); background: var(--surface); color: var(--text); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+.nav button:disabled { opacity: .4; cursor: default; }
+.nav .dot { min-width: 34px; padding: 6px 8px; }
+.nav .dot.on { background: var(--accent); color: var(--surface); border-color: var(--accent); }
+.theme { padding: 6px 10px !important; }
+main { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr); gap: 16px; padding-block: 8px 12px; align-items: start; }
+@media (max-width: 1000px) { main { grid-template-columns: minmax(0, 1fr); } }
+.stage { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 8px; overflow-x: auto; }
+.stage svg { display: block; width: 100%; min-width: 640px; height: auto; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; color: var(--muted); padding: 4px 8px 2px; }
+.legend i { display: inline-block; width: 14px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; border: 2px solid; }
+.legend .l-new { border-color: var(--new); background: var(--new-bg); }
+.legend .l-chg { border-color: var(--chg); background: var(--chg-bg); }
+.legend .l-rm { border-color: var(--rm); background: var(--rm-bg); border-style: dashed; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; min-width: 0; }
+.panel .step { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.panel h2 { margin: 2px 0 4px; font-size: 20px; }
+.panel .goal { margin: 0 0 12px; color: var(--muted); }
+.panel h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 16px 0 6px; }
+.chg { border: 1px solid var(--line); border-left-width: 4px; border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; cursor: default; }
+.chg.new { border-left-color: var(--new); } .chg.changed { border-left-color: var(--chg); } .chg.removed, .chg.problem { border-left-color: var(--rm); }
+.chg:hover { background: var(--bg); }
+.chg .who { font-weight: 600; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.pill { font-size: 11px; font-weight: 600; border-radius: 99px; padding: 1px 8px; }
+.pill.new { color: var(--new); background: var(--new-bg); } .pill.changed { color: var(--chg); background: var(--chg-bg); }
+.pill.removed, .pill.problem { color: var(--rm); background: var(--rm-bg); }
+.chg .ba { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 8px; font-size: 13.5px; margin-top: 4px; }
+.chg .ba b { color: var(--muted); font-weight: 500; }
+.chg .why { font-size: 13.5px; margin-top: 4px; }
+.chg .why::before { content: "Why: "; color: var(--muted); }
+.tk { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.tk td { border-top: 1px solid var(--line); padding: 5px 4px; vertical-align: top; }
+.tk td:last-child { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+.note { font-size: 13.5px; background: var(--warn-bg); color: var(--text); border-radius: 8px; padding: 8px 10px; margin-top: 10px; }
+.gaps { padding-block: 0 24px; }
+.gapbox { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; }
+.gapbox span.t { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-right: 4px; }
+.gap { font-size: 13px; border-radius: 99px; padding: 3px 10px; transition: background .4s, color .4s; }
+.gap.o { background: var(--rm-bg); color: var(--rm); } .gap.c { background: var(--good-bg); color: var(--good); } .gap.f { background: var(--warn-bg); color: var(--warn); }
+.gap.flip { outline: 2px solid currentColor; }
+svg text { font-family: -apple-system, "Segoe UI", system-ui, sans-serif; }
+.zone rect { fill: var(--zone); stroke: var(--line); stroke-dasharray: 5 4; }
+.zone text { fill: var(--muted); font-size: 12px; font-weight: 600; }
+.node { transition: opacity .45s; }
+.node rect.box { fill: var(--surface); stroke: var(--line); stroke-width: 1.5; transition: stroke .45s, fill .45s, stroke-width .45s; }
+.node .nm { fill: var(--text); font-size: 13px; font-weight: 600; }
+.node .sb { fill: var(--muted); font-size: 11px; }
+.node.new rect.box { stroke: var(--new); stroke-width: 3; fill: var(--new-bg); }
+.node.changed rect.box { stroke: var(--chg); stroke-width: 3; fill: var(--chg-bg); }
+.node.removed { opacity: .55; } .node.removed rect.box { stroke: var(--rm); stroke-dasharray: 6 4; stroke-width: 2.5; fill: var(--rm-bg); }
+.node.hidden, .edge.hidden { opacity: 0; pointer-events: none; }
+.node, .edge { cursor: default; }
+#dia.focusing .node:not(.focus), #dia.focusing .edge { opacity: .25; }
+#dia.focusing .node.hidden, #dia.focusing .edge.hidden { opacity: 0; }
+.node.focus rect.box { stroke: var(--accent); stroke-width: 4; }
+.chg.hl { background: var(--chg-bg); outline: 2px solid var(--accent); }
+.node .tag rect { rx: 8; } .node .tag text { font-size: 10px; font-weight: 700; fill: var(--surface); }
+.node .tag { opacity: 0; transition: opacity .3s; }
+.node.new .tag, .node.changed .tag, .node.removed .tag { opacity: 1; }
+.node.new .tag rect { fill: var(--new); } .node.changed .tag rect { fill: var(--chg); } .node.removed .tag rect { fill: var(--rm); }
+.edge { transition: opacity .45s; }
+.edge path { fill: none; stroke: var(--muted); stroke-width: 1.6; transition: stroke .45s; }
+.edge.new path { stroke: var(--new); stroke-width: 2.4; }
+.edge.removed { opacity: .6; } .edge.removed path { stroke: var(--rm); stroke-dasharray: 6 4; }
+.edge.danger path { stroke: var(--rm); stroke-dasharray: 6 4; stroke-width: 2.2; }
+.edge .lp { fill: var(--surface); }
+.edge .lt { fill: var(--muted); font-size: 10.5px; }
+.edge.new .lt { fill: var(--new); } .edge.danger .lt, .edge.removed .lt { fill: var(--rm); }
+.mk-n { fill: var(--muted); } .mk-new { fill: var(--new); } .mk-rm { fill: var(--rm); }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1 id="title"></h1>
+    <p id="subtitle"></p>
+  </div>
+  <div class="nav" id="nav"></div>
+</header>
+<main>
+  <div class="stage">
+    <svg id="dia" role="img">
+      <defs>
+        <marker id="a-n" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk-n" d="M0,0 L10,5 L0,10 z"/></marker>
+        <marker id="a-new" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk-new" d="M0,0 L10,5 L0,10 z"/></marker>
+        <marker id="a-rm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="mk-rm" d="M0,0 L10,5 L0,10 z"/></marker>
+      </defs>
+      <g id="zones"></g>
+      <g id="edges"></g>
+      <g id="nodes"></g>
+    </svg>
+    <div class="legend">
+      <span><i class="l-new"></i>new in this step</span>
+      <span><i class="l-chg"></i>changed</span>
+      <span><i class="l-rm"></i>removed / the hole</span>
+      <span>Hover a box or a change to link them</span>
+    </div>
+  </div>
+  <aside class="panel" id="panel"></aside>
+</main>
+<section class="gaps" id="gapsec"><div class="gapbox" id="gaps"></div></section>
+
+<script type="application/json" id="data">__SLIDES_DATA__</script>
+<script>
+const D = JSON.parse(document.getElementById("data").textContent);
+const N = D.nodes, E = D.edges, S = D.slides, GAPS = D.gaps || [], H = D.nodeHeight || 56;
+document.title = D.title;
+document.getElementById("title").textContent = D.title;
+document.getElementById("subtitle").textContent = D.subtitle || "Same picture on every slide. Only what moves changes color. Arrow keys work.";
+const dia = document.getElementById("dia");
+dia.setAttribute("viewBox", "0 0 " + D.viewBox[0] + " " + D.viewBox[1]);
+dia.setAttribute("aria-label", D.ariaLabel || D.title);
+if (!GAPS.length) document.getElementById("gapsec").remove();
+
+const states = []; {
+  let nodes = {}, edges = {};
+  S.forEach(s => {
+    const nn = {}, ee = {};
+    for (const [id, v] of Object.entries(nodes)) if (v.s !== "removed") nn[id] = {...v, s: "same"};
+    for (const [id, v] of Object.entries(s.nodes || {})) nn[id] = {...(nn[id] || {}), ...v, s: v.s || "same"};
+    for (const [id, v] of Object.entries(edges)) if (v !== "removed" && v !== "gone") ee[id] = "same";
+    const se = s.edges || [];
+    if (Array.isArray(se)) se.forEach(id => ee[id] = "same");
+    else Object.entries(se).forEach(([id, v]) => ee[id] = v);
+    states.push({nodes: nn, edges: ee}); nodes = nn; edges = ee;
+  });
+}
+
+const svgNS = "http://www.w3.org/2000/svg";
+const el = (t, a, p) => { const e = document.createElementNS(svgNS, t); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; };
+const gZ = document.getElementById("zones"), gE = document.getElementById("edges"), gN = document.getElementById("nodes");
+for (const z of D.zones || []) {
+  const g = el("g", {class: "zone"}, gZ);
+  el("rect", {x: z.x, y: z.y, width: z.w, height: z.h, rx: 12}, g);
+  const t = el("text", {x: z.lx ?? z.x + 14, y: z.ly ?? z.y + z.h - 10}, g); t.textContent = z.label;
+}
+const edgeEls = {}, nodeEls = {};
+for (const [id, e] of Object.entries(E)) {
+  const g = el("g", {class: "edge hidden"}, gE);
+  const d = e.p.map((q, i) => (i ? "L" : "M") + q[0] + "," + q[1]).join(" ");
+  const path = el("path", {d, "marker-end": "url(#a-n)"}, g);
+  if (e.l) {
+    const w = e.l.length * 5.6 + 10;
+    el("rect", {class: "lp", x: e.lx - w / 2, y: e.ly - 8, width: w, height: 16, rx: 4}, g);
+    const t = el("text", {class: "lt", x: e.lx, y: e.ly + 4, "text-anchor": "middle"}, g); t.textContent = e.l;
+  }
+  edgeEls[id] = {g, path};
+}
+for (const [id, n] of Object.entries(N)) {
+  const g = el("g", {class: "node hidden"}, gN);
+  g.addEventListener("mouseenter", () => focus(id, true));
+  g.addEventListener("mouseleave", () => focus(null));
+  el("rect", {class: "box", x: n.x, y: n.y, width: n.w, height: H, rx: 8}, g);
+  const nm = el("text", {class: "nm", x: n.x + n.w / 2, y: n.y + 19, "text-anchor": "middle"}, g);
+  const s1 = el("text", {class: "sb", x: n.x + n.w / 2, y: n.y + 35, "text-anchor": "middle"}, g);
+  const s2 = el("text", {class: "sb", x: n.x + n.w / 2, y: n.y + 49, "text-anchor": "middle"}, g);
+  const tag = el("g", {class: "tag"}, g);
+  el("rect", {x: n.x + n.w - 62, y: n.y - 9, width: 66, height: 17}, tag);
+  const tt = el("text", {x: n.x + n.w - 29, y: n.y + 3, "text-anchor": "middle"}, tag);
+  nodeEls[id] = {g, nm, s1, s2, tt};
+}
+
+function focus(id, fromBox) {
+  dia.classList.toggle("focusing", !!id);
+  for (const [k, x] of Object.entries(nodeEls)) x.g.classList.toggle("focus", k === id);
+  let first = null;
+  document.querySelectorAll("#panel .chg").forEach(d => {
+    const on = !!id && d.dataset.n === id;
+    d.classList.toggle("hl", on);
+    if (on && !first) first = d;
+  });
+  if (fromBox && first) first.scrollIntoView({block: "nearest", behavior: "smooth"});
+}
+
+let cur = 0;
+const nav = document.getElementById("nav");
+function buildNav() {
+  nav.innerHTML = "";
+  const b = (txt, cls, fn, dis) => { const x = document.createElement("button"); x.textContent = txt; if (cls) x.className = cls; x.onclick = fn; x.disabled = !!dis; nav.appendChild(x); return x; };
+  b("← Back", "", () => go(cur - 1), cur === 0).title = "p";
+  b("Next →", "", () => go(cur + 1), cur === S.length - 1).title = "n";
+  S.forEach((s, i) => { const x = b(i === 0 ? "Now" : String(i), "dot" + (i === cur ? " on" : ""), () => go(i)); x.title = s.title; });
+  b(isDark() ? "Light" : "Dark", "theme", toggleTheme).title = "t";
+}
+const isDark = () => { const r = document.documentElement; return r.dataset.theme ? r.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches; };
+function toggleTheme() { document.documentElement.dataset.theme = isDark() ? "light" : "dark"; buildNav(); }
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;"}[c]));
+const marker = {new: "a-new", removed: "a-rm", danger: "a-rm"};
+const tagText = {new: "NEW", changed: "CHANGED", removed: "REMOVED"};
+function go(i) {
+  if (i < 0 || i >= S.length) return;
+  cur = i; const st = states[i], s = S[i];
+  for (const [id, x] of Object.entries(nodeEls)) {
+    const v = st.nodes[id];
+    if (!v) { x.g.setAttribute("class", "node hidden"); continue; }
+    x.g.setAttribute("class", "node " + v.s);
+    x.nm.textContent = v.name || N[id].name;
+    const sub = v.sub || [];
+    x.s1.textContent = sub[0] || ""; x.s2.textContent = sub[1] || "";
+    x.tt.textContent = tagText[v.s] || "";
+  }
+  for (const [id, x] of Object.entries(edgeEls)) {
+    const v = st.edges[id];
+    if (!v || v === "gone") { x.g.setAttribute("class", "edge hidden"); continue; }
+    x.g.setAttribute("class", "edge " + v);
+    x.path.setAttribute("marker-end", "url(#" + (marker[v] || "a-n") + ")");
+  }
+  let h = `<div class="step">${i === 0 ? "Start" : "Step " + i + " of " + (S.length - 1)}</div><h2>${esc(s.title)}</h2>`;
+  if (s.goal) h += `<p class="goal">${esc(s.goal)}</p>`;
+  if ((s.changes || []).length) h += `<h3>${i === 0 ? "Problems" : "What changes"}</h3>`;
+  for (const c of s.changes || []) {
+    h += `<div class="chg ${c.k}" data-n="${esc(c.n)}"><div class="who">${esc(c.t)} <span class="pill ${c.k}">${c.k === "problem" ? "gap" : c.k}</span></div>`;
+    if (c.b) h += `<div class="ba"><b>Before</b><span>${esc(c.b)}</span><b>After</b><span>${esc(c.a)}</span></div>`;
+    else h += `<div class="ba"><b>${c.k === "problem" ? "" : "Now"}</b><span>${esc(c.a)}</span></div>`;
+    if (c.w) h += `<div class="why">${esc(c.w)}</div>`;
+    h += `</div>`;
+  }
+  if ((s.tickets || []).length) h += `<h3>Tickets</h3><table class="tk">` + s.tickets.map(t => `<tr><td>${esc(t[0])}</td><td>${esc(t[1] ?? "")}</td></tr>`).join("") + `</table>`;
+  if (s.note) h += `<div class="note">${esc(s.note)}</div>`;
+  const p = document.getElementById("panel");
+  p.innerHTML = h;
+  p.querySelectorAll(".chg").forEach(d => {
+    d.onmouseenter = () => focus(d.dataset.n, false);
+    d.onmouseleave = () => focus(null);
+  });
+  if (GAPS.length) {
+    const flip = s.gapsFlip || [];
+    const word = {c: "closed", f: "filtered", o: "open"};
+    document.getElementById("gaps").innerHTML = `<span class="t">Gaps</span>` + GAPS.map((g, k) => {
+      const v = g[1][i];
+      return `<span class="gap ${v}${flip.includes(k) ? " flip" : ""}">${esc(g[0])}: ${word[v]}</span>`;
+    }).join("");
+  }
+  buildNav();
+  history.replaceState(null, "", "#" + i);
+}
+const keys = {ArrowRight: () => go(cur + 1), n: () => go(cur + 1), ArrowLeft: () => go(cur - 1), p: () => go(cur - 1), t: toggleTheme};
+document.addEventListener("keydown", e => {
+  if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest("input, textarea, [contenteditable]")) return;
+  keys[e.key]?.();
+});
+const fromHash = () => go(Math.min(S.length - 1, Math.max(0, parseInt(location.hash.slice(1)) || 0)));
+addEventListener("hashchange", fromHash);
+fromHash();
+</script>
+</body>
+</html>

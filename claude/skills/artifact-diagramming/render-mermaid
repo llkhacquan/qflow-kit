@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() { echo "usage: render-mermaid <in.mmd> [out.svg]" >&2; exit 2; }
+[[ $# -ge 1 && $# -le 2 ]] || usage
+src=$1
+out=${2:-${src%.mmd}.svg}
+[[ -f $src ]] || { echo "render-mermaid: no such file: $src" >&2; exit 1; }
+[[ -d $(dirname "$out") ]] || { echo "render-mermaid: no such dir: $(dirname "$out")" >&2; exit 1; }
+
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
+version=1.1.3
+# bare-name import resolves from the script's own dir => the script runs from the install dir
+cache=${XDG_CACHE_HOME:-$HOME/.cache}/qflow/beautiful-mermaid-$version
+if [[ ! -f $cache/.installed ]]; then
+  mkdir -p "$cache"
+  (cd "$cache" && npm init -y >/dev/null && npm i --silent "beautiful-mermaid@$version" >/dev/null)
+  touch "$cache/.installed"
+fi
+cp "$here/render-mermaid.mjs" "$cache/render.mjs"
+node "$cache/render.mjs" "$(cd "$(dirname "$src")" && pwd -P)/$(basename "$src")" "$(cd "$(dirname "$out")" && pwd -P)/$(basename "$out")"
+echo "$out"

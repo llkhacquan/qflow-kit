@@ -1,0 +1,211 @@
+#!/usr/bin/env python3
+"""build-slides <name>.slides.json [--check]: render a transformation slide page to <name>.html."""
+import json
+import os
+import subprocess
+import sys
+
+KINDS_NODE = {"same", "new", "changed", "removed"}
+KINDS_EDGE = {"same", "new", "removed", "gone", "danger"}
+KINDS_CHANGE = {"new", "changed", "removed", "problem"}
+
+
+def fail(errs):
+    for e in errs:
+        print("build-slides: " + e, file=sys.stderr)
+    sys.exit(1)
+
+
+def label_width(text):
+    # keep in sync with the label pill width in slides-template.html
+    return len(text) * 5.6 + 10
+
+
+def on_border(x, y, r, tol=2):
+    rx, ry, rw, rh = r
+    in_x = rx - tol <= x <= rx + rw + tol
+    in_y = ry - tol <= y <= ry + rh + tol
+    near_v = abs(x - rx) <= tol or abs(x - rx - rw) <= tol
+    near_h = abs(y - ry) <= tol or abs(y - ry - rh) <= tol
+    return (in_x and near_h) or (in_y and near_v)
+
+
+def overlap(a, b):
+    return a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3]
+
+
+def is_num(v):
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def shape(d):
+    if not (isinstance(d["nodes"], dict) and isinstance(d["edges"], dict)):
+        return ["nodes and edges must be objects keyed by id"]
+    errs = []
+    vb = d["viewBox"]
+    if not (isinstance(vb, list) and len(vb) == 2 and all(map(is_num, vb))):
+        errs.append("viewBox must be [w, h]")
+    for nid, n in d["nodes"].items():
+        if not isinstance(n, dict) or not all(is_num(n.get(k)) for k in ("x", "y", "w")) or "name" not in n:
+            errs.append(f"node {nid} needs numeric x, y, w and a name")
+    for eid, e in d["edges"].items():
+        p = e.get("p") if isinstance(e, dict) else None
+        if not (isinstance(p, list) and len(p) >= 2 and all(isinstance(q, list) and len(q) == 2 and all(map(is_num, q)) for q in p)):
+            errs.append(f"edge {eid} needs p: [[x, y], ...] with 2+ points")
+    for i, z in enumerate(d.get("zones") or []):
+        if not isinstance(z, dict) or not all(is_num(z.get(k)) for k in ("x", "y", "w", "h")):
+            errs.append(f"zone {i} needs numeric x, y, w, h")
+    if not isinstance(d["title"], str):
+        errs.append("title must be a string")
+    if "nodeHeight" in d and not is_num(d["nodeHeight"]):
+        errs.append("nodeHeight must be a number")
+    for eid, e in d["edges"].items():
+        if isinstance(e, dict) and e.get("l") and not (is_num(e.get("lx")) and is_num(e.get("ly"))):
+            errs.append(f"edge {eid}: label needs numeric lx, ly")
+    for g in d.get("gaps") or []:
+        if not (isinstance(g, list) and len(g) == 2 and all(isinstance(v, str) for v in g)):
+            errs.append(f"gap {g!r} must be [label, status string]")
+    slides = d["slides"]
+    if not isinstance(slides, list) or not slides or not all(isinstance(s, dict) for s in slides):
+        return errs + ["slides must be a non-empty list of objects"]
+    for i, s in enumerate(slides):
+        where = f"slide {i}"
+        if not isinstance(s.get("title"), str):
+            errs.append(f"{where}: title must be a string")
+        sn = s.get("nodes") or {}
+        if not (isinstance(sn, dict) and all(isinstance(v, dict) for v in sn.values())):
+            errs.append(f"{where}: nodes must be {{ID: {{s, name, sub}}}}")
+        se = s.get("edges") or []
+        if not (isinstance(se, list) and all(isinstance(v, str) for v in se)) and not (
+            isinstance(se, dict) and all(isinstance(v, str) for v in se.values())
+        ):
+            errs.append(f"{where}: edges must be a list of ids or {{ID: status}}")
+        ch = s.get("changes") or []
+        if not (isinstance(ch, list) and all(isinstance(c, dict) for c in ch)):
+            errs.append(f"{where}: changes must be a list of objects")
+        else:
+            for c in ch:
+                if not all(isinstance(c.get(k), str) for k in ("t", "a")):
+                    errs.append(f"{where}: change {c.get('t')!r} needs string t and a")
+        gf = s.get("gapsFlip") or []
+        if not (isinstance(gf, list) and all(isinstance(k, int) for k in gf)):
+            errs.append(f"{where}: gapsFlip must be a list of gap indexes")
+        tk = s.get("tickets") or []
+        if not (isinstance(tk, list) and all(isinstance(t, list) and t for t in tk)):
+            errs.append(f"{where}: tickets must be a list of [name, size]")
+    return errs
+
+
+def no_nan(c):
+    raise ValueError(f"{c} is not valid JSON")
+
+
+def validate(d):
+    errs = []
+    for key in ("title", "viewBox", "nodes", "edges", "slides"):
+        if key not in d:
+            errs.append(f"missing top-level key: {key}")
+    if errs:
+        return errs
+    errs = shape(d)
+    if errs:
+        return errs
+    nodes, edges, slides = d["nodes"], d["edges"], d["slides"]
+    vw, vh = d["viewBox"]
+    h = d.get("nodeHeight", 56)
+    rects = {nid: (n["x"], n["y"], n["w"], h) for nid, n in nodes.items()}
+
+    def inside(x, y, w, hh):
+        return x >= 0 and y >= 0 and x + w <= vw and y + hh <= vh
+
+    for nid, r in rects.items():
+        if not inside(*r):
+            errs.append(f"node {nid} outside viewBox")
+    for i, z in enumerate(d.get("zones") or []):
+        if not inside(z["x"], z["y"], z["w"], z["h"]):
+            errs.append(f"zone {i} ({z.get('label', '?')}) outside viewBox")
+    ends = list(rects.values()) + [(z["x"], z["y"], z["w"], z["h"]) for z in d.get("zones") or []]
+    for eid, e in edges.items():
+        pts = e["p"]
+        for x, y in pts:
+            if not inside(x, y, 0, 0):
+                errs.append(f"edge {eid}: point {x},{y} outside viewBox")
+        for (x1, y1), (x2, y2) in zip(pts, pts[1:]):
+            if x1 != x2 and y1 != y2:
+                errs.append(f"edge {eid}: segment {x1},{y1} -> {x2},{y2} is not right-angle")
+        for end, (x, y) in (("start", pts[0]), ("end", pts[-1])):
+            if not any(on_border(x, y, r) for r in ends):
+                errs.append(f"edge {eid}: {end} {x},{y} is not on a box or zone border")
+        if e.get("l"):
+            if "lx" not in e or "ly" not in e:
+                errs.append(f"edge {eid}: label without lx/ly")
+                continue
+            w = label_width(e["l"])
+            lr = (e["lx"] - w / 2, e["ly"] - 8, w, 16)
+            if not inside(*lr):
+                errs.append(f"edge {eid}: label '{e['l']}' outside viewBox")
+            for nid, r in rects.items():
+                if overlap(lr, r):
+                    errs.append(f"edge {eid}: label '{e['l']}' overlaps box {nid}")
+    for i, s in enumerate(slides):
+        where = f"slide {i} ({s.get('title', '?')})"
+        for nid, v in (s.get("nodes") or {}).items():
+            if nid not in nodes:
+                errs.append(f"{where}: unknown node {nid}")
+            if v.get("s", "same") not in KINDS_NODE:
+                errs.append(f"{where}: node {nid} bad status {v.get('s')}")
+        se = s.get("edges") or []
+        items = [(e, "same") for e in se] if isinstance(se, list) else se.items()
+        for eid, v in items:
+            if eid not in edges:
+                errs.append(f"{where}: unknown edge {eid}")
+            if v not in KINDS_EDGE:
+                errs.append(f"{where}: edge {eid} bad status {v}")
+        for c in s.get("changes") or []:
+            if c.get("n") not in nodes:
+                errs.append(f"{where}: change '{c.get('t')}' names unknown node {c.get('n')}")
+            if c.get("k") not in KINDS_CHANGE:
+                errs.append(f"{where}: change '{c.get('t')}' bad kind {c.get('k')}")
+        for k in s.get("gapsFlip") or []:
+            if not 0 <= k < len(d.get("gaps") or []):
+                errs.append(f"{where}: gapsFlip index {k} out of range")
+    for g in d.get("gaps") or []:
+        if len(g[1]) != len(slides) or set(g[1]) - set("ocf"):
+            errs.append(f"gap '{g[0]}': status string must be {len(slides)} chars of o/c/f")
+    return errs
+
+
+def main():
+    args = sys.argv[1:]
+    check = "--check" in args
+    srcs = [a for a in args if a != "--check"]
+    if len(srcs) != 1 or not srcs[0].endswith(".slides.json"):
+        print("usage: build-slides <name>.slides.json [--check]", file=sys.stderr)
+        sys.exit(2)
+    src = srcs[0]
+    with open(src) as f:
+        try:
+            d = json.load(f, parse_constant=no_nan)
+        except ValueError as e:
+            fail([f"{src}: {e}"])
+    if not isinstance(d, dict):
+        fail(["top level must be an object"])
+    errs = validate(d)
+    if errs:
+        fail(errs)
+    here = os.path.dirname(os.path.realpath(__file__))
+    with open(os.path.join(here, "slides-template.html")) as f:
+        tpl = f.read()
+    # json inside <script>: any "<" can close the tag or open a comment state
+    data = json.dumps(d, ensure_ascii=False).replace("<", "\\u003c")
+    title = d["title"].replace("&", "&amp;").replace("<", "&lt;")
+    out = src[: -len(".slides.json")] + ".html"
+    with open(out, "w") as f:
+        f.write(tpl.replace("__TITLE__", title).replace("__SLIDES_DATA__", data))
+    print(out, flush=True)
+    if check:
+        os.execv(os.path.join(here, "check-page"), ["check-page", out])
+
+
+if __name__ == "__main__":
+    main()
